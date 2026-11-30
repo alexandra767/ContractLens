@@ -11,138 +11,108 @@ struct ExportService {
         let margin: CGFloat = 50
         let contentWidth = pageRect.width - margin * 2
 
-        let renderer = UIGraphicsPDFRenderer(bounds: pageRect)
+        let format = UIGraphicsPDFRendererFormat()
+        format.documentInfo = [
+            kCGPDFContextTitle as String: document.title,
+            kCGPDFContextCreator as String: "ContractLens"
+        ]
+        let renderer = UIGraphicsPDFRenderer(bounds: pageRect, format: format)
 
         return renderer.pdfData { context in
             context.beginPage()
             var yPosition = margin
 
+            /// Draws text and starts a new page first when it wouldn't fit (1.0 let long
+            /// summaries and clause lists run off the bottom of the page).
+            func write(_ text: String, font: UIFont, color: UIColor = .black, indent: CGFloat = 0, spacingAfter: CGFloat = 0) {
+                let width = contentWidth - indent
+                let height = textHeight(text, width: width, font: font)
+                if yPosition + height > pageRect.height - margin - 30, yPosition > margin {
+                    context.beginPage()
+                    yPosition = margin
+                }
+                yPosition = drawText(text, in: context, at: CGPoint(x: margin + indent, y: yPosition), width: width, font: font, color: color) + spacingAfter
+            }
+
+            func header(_ title: String) {
+                if yPosition > pageRect.height - margin - 80 {
+                    context.beginPage()
+                    yPosition = margin
+                }
+                yPosition = drawSectionHeader(title, in: context, at: CGPoint(x: margin, y: yPosition), width: contentWidth)
+            }
+
             // Title
-            yPosition = drawText(
-                document.title,
-                in: context,
-                at: CGPoint(x: margin, y: yPosition),
-                width: contentWidth,
-                font: .boldSystemFont(ofSize: 24)
-            )
-            yPosition += 8
+            write(document.title, font: .boldSystemFont(ofSize: 24), spacingAfter: 8)
 
-            // Document type and date
-            let subtitle = "\(document.documentType.rawValue.capitalized) | Analyzed \(formattedDate(document.dateModified))"
-            yPosition = drawText(
-                subtitle,
-                in: context,
-                at: CGPoint(x: margin, y: yPosition),
-                width: contentWidth,
-                font: .systemFont(ofSize: 12),
-                color: .gray
-            )
-            yPosition += 20
+            let analyzedDate = document.analysis?.dateAnalyzed ?? document.dateModified
+            write("\(document.documentType.displayName) · Analyzed \(formattedDate(analyzedDate)) · ContractLens",
+                  font: .systemFont(ofSize: 12), color: .gray, spacingAfter: 20)
 
-            // Summary
             if let analysis = document.analysis {
-                yPosition = drawSectionHeader("Summary", in: context, at: CGPoint(x: margin, y: yPosition), width: contentWidth)
-                yPosition = drawText(
-                    analysis.plainEnglishSummary,
-                    in: context,
-                    at: CGPoint(x: margin, y: yPosition),
-                    width: contentWidth,
-                    font: .systemFont(ofSize: 12)
-                )
-                yPosition += 16
+                write("Overall Risk: \(analysis.overallRiskLevel.rawValue.capitalized) (\(analysis.riskScore)/100)",
+                      font: .boldSystemFont(ofSize: 15), spacingAfter: 4)
+                if !analysis.riskExplanation.isEmpty {
+                    write(analysis.riskExplanation, font: .systemFont(ofSize: 11), spacingAfter: 12)
+                }
 
-                // Risk Assessment
-                let riskText = "Overall Risk: \(analysis.overallRiskLevel.rawValue.capitalized) (\(analysis.riskScore)/100)"
-                yPosition = drawText(
-                    riskText,
-                    in: context,
-                    at: CGPoint(x: margin, y: yPosition),
-                    width: contentWidth,
-                    font: .boldSystemFont(ofSize: 14)
-                )
-                yPosition += 20
+                header("Summary")
+                write(analysis.plainEnglishSummary, font: .systemFont(ofSize: 12), spacingAfter: 14)
 
-                // Parties
-                let parties = analysis.parties
-                if !parties.isEmpty {
-                    yPosition = drawSectionHeader("Parties", in: context, at: CGPoint(x: margin, y: yPosition), width: contentWidth)
-                    for party in parties {
-                        let partyText = "\(party.name) — \(party.role)"
-                        yPosition = drawText(
-                            partyText,
-                            in: context,
-                            at: CGPoint(x: margin + 10, y: yPosition),
-                            width: contentWidth - 10,
-                            font: .systemFont(ofSize: 11)
-                        )
+                if !analysis.topConcerns.isEmpty {
+                    header("Top Concerns")
+                    for concern in analysis.topConcerns { write("• \(concern)", font: .systemFont(ofSize: 11), indent: 10) }
+                    yPosition += 12
+                }
+
+                if !analysis.positiveAspects.isEmpty {
+                    header("In Your Favor")
+                    for aspect in analysis.positiveAspects { write("• \(aspect)", font: .systemFont(ofSize: 11), indent: 10) }
+                    yPosition += 12
+                }
+
+                if !analysis.questionsToAsk.isEmpty {
+                    header("Questions to Ask Before Signing")
+                    for (index, question) in analysis.questionsToAsk.enumerated() {
+                        write("\(index + 1). \(question)", font: .systemFont(ofSize: 11), indent: 10)
                     }
                     yPosition += 12
                 }
 
-                // Key Dates
+                let parties = analysis.parties
+                if !parties.isEmpty {
+                    header("Parties")
+                    for party in parties {
+                        write("\(party.name) — \(party.role)", font: .systemFont(ofSize: 11), indent: 10)
+                    }
+                    yPosition += 12
+                }
+
                 let dates = analysis.keyDates
                 if !dates.isEmpty {
-                    yPosition = drawSectionHeader("Key Dates", in: context, at: CGPoint(x: margin, y: yPosition), width: contentWidth)
+                    header("Key Dates")
                     for date in dates {
                         let prefix = date.isDeadline ? "[DEADLINE] " : ""
-                        let dateText = "\(prefix)\(date.label): \(date.dateString)"
-                        yPosition = drawText(
-                            dateText,
-                            in: context,
-                            at: CGPoint(x: margin + 10, y: yPosition),
-                            width: contentWidth - 10,
-                            font: .systemFont(ofSize: 11)
-                        )
+                        write("\(prefix)\(date.label): \(date.dateString)", font: .systemFont(ofSize: 11), indent: 10)
                     }
                     yPosition += 12
                 }
             }
 
-            // Clauses
-            let sortedClauses = (document.clauses ?? []).sorted { $0.sortOrder < $1.sortOrder }
+            // Clauses, highest risk first
+            let sortedClauses = (document.clauses ?? []).sorted {
+                ($0.riskRank, -$0.sortOrder) > ($1.riskRank, -$1.sortOrder)
+            }
             if !sortedClauses.isEmpty {
-                // Start clauses on new page if near bottom
-                if yPosition > pageRect.height - 200 {
-                    context.beginPage()
-                    yPosition = margin
-                }
-
-                yPosition = drawSectionHeader("Clauses", in: context, at: CGPoint(x: margin, y: yPosition), width: contentWidth)
-
+                header("Clauses")
                 for clause in sortedClauses {
-                    // New page if needed
-                    if yPosition > pageRect.height - 120 {
-                        context.beginPage()
-                        yPosition = margin
-                    }
-
-                    let riskIndicator = "[\(clause.riskLevel.rawValue.uppercased())]"
-                    yPosition = drawText(
-                        "\(riskIndicator) \(clause.title)",
-                        in: context,
-                        at: CGPoint(x: margin, y: yPosition),
-                        width: contentWidth,
-                        font: .boldSystemFont(ofSize: 12)
-                    )
-                    yPosition = drawText(
-                        clause.plainEnglishExplanation,
-                        in: context,
-                        at: CGPoint(x: margin + 10, y: yPosition),
-                        width: contentWidth - 10,
-                        font: .systemFont(ofSize: 11)
-                    )
-
+                    let flag = clause.isFlagged ? " (flagged)" : ""
+                    write("[\(clause.riskLevel.rawValue.uppercased())] \(clause.title)\(flag)", font: .boldSystemFont(ofSize: 12))
+                    write(clause.plainEnglishExplanation, font: .systemFont(ofSize: 11), indent: 10)
                     if !clause.riskReason.isEmpty {
-                        yPosition = drawText(
-                            "Risk: \(clause.riskReason)",
-                            in: context,
-                            at: CGPoint(x: margin + 10, y: yPosition),
-                            width: contentWidth - 10,
-                            font: .italicSystemFont(ofSize: 10),
-                            color: .darkGray
-                        )
+                        write("Why: \(clause.riskReason)", font: .italicSystemFont(ofSize: 10), color: .darkGray, indent: 10)
                     }
-                    yPosition += 12
+                    yPosition += 10
                 }
             }
 
@@ -170,7 +140,7 @@ struct ExportService {
         var report = """
         \(document.title)
         \(String(repeating: "=", count: document.title.count))
-        Type: \(document.documentType.rawValue.capitalized)
+        Type: \(document.documentType.displayName)
         Date: \(formattedDate(document.dateModified))
 
         """
@@ -283,10 +253,29 @@ struct ExportService {
         return yAfterTitle + 4
     }
 
+    private func textHeight(_ text: String, width: CGFloat, font: UIFont) -> CGFloat {
+        let attributed = NSAttributedString(string: text, attributes: [.font: font])
+        return attributed.boundingRect(
+            with: CGSize(width: width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            context: nil
+        ).height + 4
+    }
+
     private func formattedDate(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .none
         return formatter.string(from: date)
+    }
+}
+
+extension ContractClause {
+    var riskRank: Int {
+        switch riskLevel {
+        case .low: return 0
+        case .medium: return 1
+        case .high: return 2
+        }
     }
 }

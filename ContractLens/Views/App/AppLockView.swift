@@ -79,12 +79,19 @@ struct AppLockView: View {
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+            // No passcode on the device any more: App Lock can't work, and keeping the screen
+            // locked would shut the person out of their own documents. Turn it off and let them in.
+            if let laError = error as? LAError, laError.code == .passcodeNotSet {
+                UserDefaults.standard.set(false, forKey: "appLockEnabled")
+                isUnlocked = true
+                return
+            }
             authError = error?.localizedDescription
             return
         }
         context.evaluatePolicy(.deviceOwnerAuthentication,
                                 localizedReason: "Unlock ContractLens") { success, evalError in
-            DispatchQueue.main.async {
+            Task { @MainActor in
                 if success {
                     isUnlocked = true
                     authError = nil

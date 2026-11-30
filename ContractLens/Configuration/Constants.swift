@@ -4,24 +4,13 @@ enum AppConstants {
     static let appName = "ContractLens"
     static let appTagline = "Understand Before You Sign"
 
-    // MARK: - Free Tier Limits
-    static let freeAnalysesPerMonth = 3
-    static let freeClauseLimit = 3
-    static let freeHistoryDays = 30
+    // MARK: - Links
+    static let supportURL = URL(string: "https://alexandra767.github.io/contractlens-support/")!
 
-    // MARK: - StoreKit Product IDs
-    static let proProductID = "com.contractlens.app.pro"
-
-    // MARK: - AI Analysis
-    static let maxTokensPerChunk = 800
-    static let chunkOverlapCharacters = 200
-    static let maxClausesPerChunk = 5
-    static let maxTopConcerns = 3
-    static let maxPositiveAspects = 3
+    /// Titles the app gives new documents; analysis replaces them with a descriptive one.
+    static let placeholderTitles: Set<String> = ["Scanned Document", "Photo Document", "Shared Document"]
 
     // MARK: - UI
-    static let documentGridColumns = 2
-    static let thumbnailSize: CGFloat = 200
     static let animationDuration: Double = 0.3
 
     // MARK: - Legal

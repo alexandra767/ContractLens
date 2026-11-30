@@ -1,31 +1,39 @@
 import SwiftUI
 import SwiftData
-import CloudKit
+import LocalAuthentication
 
 struct SettingsView: View {
-    @Environment(SubscriptionService.self) private var subscriptionService
+    @Environment(AIAvailabilityService.self) private var aiAvailability
     @Environment(\.modelContext) private var modelContext
-    @State private var showDeleteConfirmation = false
-    @State private var showPaywall = false
+    @Environment(\.dismiss) private var dismiss
+
     @AppStorage("iCloudSyncEnabled") private var iCloudSyncEnabled = false
     @AppStorage("appLockEnabled") private var appLockEnabled = false
     @AppStorage("cloudKitInitialized") private var cloudKitInitialized = false
     @AppStorage("cloudKitError") private var cloudKitError = ""
-    @State private var ckAccountStatus = "checking…"
+
+    @State private var launchedWithICloud = UserDefaults.standard.bool(forKey: "iCloudSyncEnabled")
+    @State private var showDeleteConfirmation = false
+    @State private var appLockError: String?
+    @State private var message: String?
 
     var body: some View {
+        // One NavigationStack only (1.0 nested two, which doubled the navigation bar).
         NavigationStack {
             List {
+                aiSection
                 securitySection
-                subscriptionSection
                 cloudSyncSection
                 aboutSection
                 legalSection
                 dataSection
             }
             .navigationTitle("Settings")
-            .sheet(isPresented: $showPaywall) {
-                PaywallView()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
             }
             .alert("Delete All Documents?", isPresented: $showDeleteConfirmation) {
                 Button("Cancel", role: .cancel) {}
@@ -33,47 +41,82 @@ struct SettingsView: View {
                     deleteAllDocuments()
                 }
             } message: {
-                Text("This will permanently delete all documents and their analyses. This action cannot be undone.")
+                Text("This permanently deletes every document and its analysis\(iCloudSyncEnabled ? " on all your devices" : ""). This can't be undone.")
             }
+            .alert("App Lock", isPresented: .init(
+                get: { appLockError != nil },
+                set: { if !$0 { appLockError = nil } }
+            )) {
+                Button("OK", role: .cancel) { appLockError = nil }
+            } message: {
+                Text(appLockError ?? "")
+            }
+            .alert("ContractLens", isPresented: .init(
+                get: { message != nil },
+                set: { if !$0 { message = nil } }
+            )) {
+                Button("OK", role: .cancel) { message = nil }
+            } message: {
+                Text(message ?? "")
+            }
+            .onAppear { aiAvailability.refresh() }
         }
     }
 
     // MARK: - Sections
 
-    private var securitySection: some View {
-        Section("Security") {
-            Toggle(isOn: $appLockEnabled) {
-                Label("App Lock", systemImage: "faceid")
+    private var aiSection: some View {
+        Section {
+            HStack(spacing: 12) {
+                Image(systemName: aiAvailability.systemImage)
+                    .foregroundStyle(aiAvailability.isAvailable ? .green : .orange)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(aiAvailability.title)
+                    Text(aiAvailability.message)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
-            Text("Require Face ID, Touch ID, or passcode to open ContractLens.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        } header: {
+            Text("Apple Intelligence")
         }
     }
 
-    private var subscriptionSection: some View {
-        Section("Subscription") {
-            HStack {
-                Label("Current Plan", systemImage: "crown.fill")
-                Spacer()
-                Text(subscriptionService.isProSubscriber ? "Pro" : "Free")
-                    .foregroundStyle(subscriptionService.isProSubscriber ? .clSky : .secondary)
-                    .fontWeight(.medium)
+    private var securitySection: some View {
+        Section {
+            Toggle(isOn: Binding(
+                get: { appLockEnabled },
+                set: { newValue in setAppLock(newValue) }
+            )) {
+                Label("App Lock", systemImage: "faceid")
+            }
+        } header: {
+            Text("Security")
+        } footer: {
+            Text("Require Face ID, Touch ID, or your passcode to open ContractLens.")
+        }
+    }
+
+    private var cloudSyncSection: some View {
+        Section {
+            Toggle(isOn: $iCloudSyncEnabled) {
+                Label("iCloud Sync", systemImage: "icloud.fill")
             }
 
-            if !subscriptionService.isProSubscriber {
-                Button {
-                    showPaywall = true
-                } label: {
-                    Label("Upgrade to Pro", systemImage: "sparkles")
-                }
+            if iCloudSyncEnabled != launchedWithICloud {
+                Label("Close and reopen ContractLens to finish turning iCloud Sync \(iCloudSyncEnabled ? "on" : "off"). Your documents come with you.", systemImage: "arrow.clockwise")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            } else if iCloudSyncEnabled {
+                Label(cloudKitInitialized ? "Syncing with your iCloud account" : "iCloud isn't available. Check that you're signed in to iCloud, then reopen ContractLens.",
+                      systemImage: cloudKitInitialized ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(cloudKitInitialized ? .green : .orange)
             }
-
-            Button {
-                Task { await subscriptionService.restore() }
-            } label: {
-                Label("Restore Purchase", systemImage: "arrow.clockwise")
-            }
+        } header: {
+            Text("Cloud Sync")
+        } footer: {
+            Text("Keeps your documents and analyses in your private iCloud on all your iPhones and iPads. Only you can see them.")
         }
     }
 
@@ -125,78 +168,6 @@ struct SettingsView: View {
         }
     }
 
-    private var cloudSyncSection: some View {
-        Section("Cloud Sync") {
-            // Temporary diagnostic — remove after debugging
-            let _ = Task {
-                do {
-                    let status = try await CKContainer(identifier: "iCloud.com.contractlens.app").accountStatus()
-                    await MainActor.run {
-                        switch status {
-                        case .available: ckAccountStatus = "available ✓"
-                        case .noAccount: ckAccountStatus = "no iCloud account"
-                        case .restricted: ckAccountStatus = "restricted"
-                        case .temporarilyUnavailable: ckAccountStatus = "temporarily unavailable"
-                        default: ckAccountStatus = "unknown (\(status.rawValue))"
-                        }
-                    }
-                } catch {
-                    await MainActor.run { ckAccountStatus = "error: \(error.localizedDescription)" }
-                }
-            }
-            if subscriptionService.isProSubscriber {
-                Toggle(isOn: $iCloudSyncEnabled) {
-                    Label("iCloud Sync", systemImage: "icloud.fill")
-                }
-                .onChange(of: iCloudSyncEnabled) {
-                    // Note: Requires app restart to take effect
-                }
-
-                if iCloudSyncEnabled {
-                    HStack(spacing: 6) {
-                        Image(systemName: cloudKitInitialized ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundStyle(cloudKitInitialized ? .green : .red)
-                        Text(cloudKitInitialized ? "iCloud active" : "iCloud error — restart app")
-                            .font(.caption)
-                            .foregroundStyle(cloudKitInitialized ? .green : .red)
-                    }
-                    if !cloudKitError.isEmpty {
-                        Text(cloudKitError)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                    }
-                    Text("CK account: \(ckAccountStatus)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text("New documents sync across your devices. Documents created before enabling sync stay local only.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                HStack {
-                    Label("iCloud Sync", systemImage: "icloud.fill")
-                    Spacer()
-                    Text("Pro")
-                        .font(.caption.bold())
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(.clSky, in: Capsule())
-                }
-
-                Text("Upgrade to Pro to sync your documents across all your devices with iCloud.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                Button {
-                    showPaywall = true
-                } label: {
-                    Label("Upgrade to Enable Sync", systemImage: "sparkles")
-                }
-            }
-        }
-    }
-
     // MARK: - Helpers
 
     private var appVersion: String {
@@ -205,18 +176,41 @@ struct SettingsView: View {
         return "\(version) (\(build))"
     }
 
+    /// Turning App Lock on first proves the device can unlock it, so nobody locks themselves out.
+    private func setAppLock(_ enabled: Bool) {
+        guard enabled else {
+            appLockEnabled = false
+            return
+        }
+        let context = LAContext()
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+            appLockError = "Set up a passcode or Face ID in the Settings app first, then turn on App Lock."
+            return
+        }
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Turn on App Lock for ContractLens") { success, _ in
+            Task { @MainActor in
+                if success { appLockEnabled = true }
+            }
+        }
+    }
+
+    /// Deletes clauses and analyses explicitly: a bulk delete of documents alone does not run
+    /// the cascade rule, which left orphaned analyses behind in 1.0.
     private func deleteAllDocuments() {
         do {
+            try modelContext.delete(model: ContractClause.self)
+            try modelContext.delete(model: DocumentAnalysis.self)
             try modelContext.delete(model: LegalDocument.self)
             try modelContext.save()
+            message = "All documents were deleted."
         } catch {
-            print("Failed to delete all documents: \(error)")
+            message = "Couldn't delete everything: \(error.localizedDescription)"
         }
     }
 }
 
-
 #Preview {
     SettingsView()
-        .environment(SubscriptionService())
+        .environment(AIAvailabilityService())
 }

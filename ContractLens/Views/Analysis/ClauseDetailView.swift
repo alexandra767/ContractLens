@@ -55,16 +55,20 @@ struct ClauseDetailView: View {
 
                 Divider()
 
-                // Original Text
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Original Contract Text", systemImage: "doc.text")
-                        .font(.headline)
+                // Original Text (a short quote; can be empty when the clause came from the plain-text fallback)
+                if !clause.originalText.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("From the Contract", systemImage: "text.quote")
+                            .font(.headline)
 
-                    Text(clause.originalText)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .padding()
-                        .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 12))
+                        Text("“\(clause.originalText)”")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                            .padding()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 12))
+                    }
                 }
 
                 // Flag Button

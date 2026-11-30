@@ -30,7 +30,6 @@ targets:
           - "**/*.storekit"
     resources:
       - path: ContractLens/Resources
-      - path: ContractLens/Configuration/ContractLensProducts.storekit
       - path: ContractLens/PrivacyInfo.xcprivacy
     settings:
       base:
@@ -41,10 +40,9 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         DEVELOPMENT_TEAM: "S5V6M6YQ2Y"
         PRODUCT_NAME: ContractLens
-        MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: "1.0.1"
+        CURRENT_PROJECT_VERSION: 6
         GENERATE_INFOPLIST_FILE: false
-        STOREKIT_CONFIGURATION: ContractLens/Configuration/ContractLensProducts.storekit
     capabilities:
       iCloud:
         cloudKit: true
@@ -66,6 +64,10 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - path: ContractLens/Tests
+        excludes:
+          - Fixtures/
+      - path: ContractLens/Tests/Fixtures
+        buildPhase: resources
     dependencies:
       - target: ContractLens
     settings:
@@ -83,7 +85,6 @@ schemes:
         ContractLensTests: [test]
     run:
       config: Debug
-      storeKitConfiguration: ContractLens/Configuration/ContractLensProducts.storekit
     test:
       config: Debug
       targets:

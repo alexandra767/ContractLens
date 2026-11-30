@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import UIKit
 
 @Observable @MainActor
 final class AnalysisViewModel {
@@ -12,71 +13,88 @@ final class AnalysisViewModel {
     }
 
     private(set) var state: AnalysisState = .idle
+    /// Sections the model refused or couldn't read (shown once after the analysis).
+    private(set) var skippedSections = 0
 
-    var currentStep: AIAnalysisService.AnalysisStep? {
-        analysisService.currentStep
-    }
-
-    var progress: Double {
-        analysisService.progress
-    }
+    var progress: AnalysisProgress { analysisService.progress }
 
     private let analysisService = AIAnalysisService()
     private var analysisTask: Task<Void, Never>?
+    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
-    var isAnalyzing: Bool {
-        state == .analyzing
+    var isAnalyzing: Bool { state == .analyzing }
+
+    var errorMessage: String? {
+        if case .error(let message) = state { return message }
+        return nil
+    }
+
+    func prewarm() {
+        analysisService.prewarm()
     }
 
     // MARK: - Analysis
 
-    /// Starts the AI analysis pipeline on the given document.
+    /// Starts (or restarts) the on-device analysis. Replaces any earlier analysis of the document.
     func analyze(document: LegalDocument, context: ModelContext) {
         guard state != .analyzing else { return }
 
         state = .analyzing
+        skippedSections = 0
         analysisService.reset()
+        keepAwake(true)
 
         analysisTask = Task {
+            defer { keepAwake(false) }
             do {
-                try await analysisService.analyzeDocument(document, modelContext: context)
-                if state == .analyzing {
-                    state = .completed
-                }
+                let result = try await analysisService.analyzeDocument(document, modelContext: context)
+                guard state == .analyzing else { return }
+                skippedSections = result.sectionsSkipped
+                state = .completed
+            } catch ContractAnalysisError.cancelled {
+                state = .idle
             } catch is CancellationError {
                 state = .idle
-            } catch let error as AIAnalysisService.AnalysisError where error == .cancelled {
-                state = .idle
             } catch {
-                if state == .analyzing {
-                    state = .error(error.localizedDescription)
-                }
+                guard state == .analyzing else { return }
+                state = .error((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
             }
         }
     }
 
-    /// Waits for the current analysis to complete.
-    func waitForAnalysis() async {
-        await analysisTask?.value
-    }
-
-    /// Cancels the in-progress analysis.
     func cancelAnalysis() {
         analysisTask?.cancel()
-        analysisService.cancel()
         analysisTask = nil
         state = .idle
+        keepAwake(false)
     }
 
-    /// Retries analysis after a failure.
-    func retry(document: LegalDocument, context: ModelContext) {
-        state = .idle
-        analyze(document: document, context: context)
+    func dismissError() {
+        if case .error = state { state = .idle }
     }
 
-    /// Resets the view model to idle state.
-    func reset() {
-        state = .idle
-        analysisService.reset()
+    func dismissSkippedNotice() {
+        skippedSections = 0
+    }
+
+    // MARK: - Keep the analysis alive
+
+    /// Stops the screen locking mid-analysis and asks iOS for extra time if the person switches apps.
+    private func keepAwake(_ on: Bool) {
+        UIApplication.shared.isIdleTimerDisabled = on
+        if on {
+            guard backgroundTask == .invalid else { return }
+            backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "ContractAnalysis") { [weak self] in
+                MainActor.assumeIsolated { self?.endBackgroundTask() }
+            }
+        } else {
+            endBackgroundTask()
+        }
+    }
+
+    private func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
     }
 }

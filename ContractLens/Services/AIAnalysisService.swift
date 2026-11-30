@@ -1,236 +1,150 @@
 import Foundation
-import FoundationModels
 import SwiftData
 
+/// Runs the on-device analysis and saves the result to SwiftData.
 @Observable @MainActor
 final class AIAnalysisService {
 
-    enum AnalysisError: LocalizedError {
-        case emptyText
-        case sessionCreationFailed
-        case analysisInterrupted
-        case deviceNotSupported
-        case analysisTimedOut
-        case cancelled
+    private(set) var progress = AnalysisProgress(message: "", fraction: 0, clausesFound: 0)
+    private let engine = ContractAnalysisEngine()
 
-        var errorDescription: String? {
-            switch self {
-            case .emptyText:
-                return "No text to analyze. Please ensure the document has readable content."
-            case .sessionCreationFailed:
-                return "Failed to start AI analysis. Please try again."
-            case .analysisInterrupted:
-                return "Analysis was interrupted. Please try again."
-            case .deviceNotSupported:
-                return "This device doesn't support on-device AI analysis. iPhone 15 Pro or newer is required."
-            case .analysisTimedOut:
-                return "Analysis took too long. Please try again with a shorter document."
-            case .cancelled:
-                return "Analysis was cancelled."
-            }
-        }
+    func prewarm() {
+        engine.prewarm()
     }
 
-    enum AnalysisStep: String, CaseIterable {
-        case summarizing = "Summarizing contract..."
-        case extractingClauses = "Extracting clauses..."
-        case identifyingParties = "Identifying parties..."
-        case findingDates = "Finding key dates..."
-        case assessingRisk = "Assessing risk..."
-        case saving = "Saving results..."
+    func reset() {
+        progress = AnalysisProgress(message: "", fraction: 0, clausesFound: 0)
     }
 
-    private(set) var currentStep: AnalysisStep?
-    private(set) var progress: Double = 0
-    private(set) var isCancelled = false
+    /// Analyzes the document and replaces any previous analysis.
+    @discardableResult
+    func analyzeDocument(_ document: LegalDocument, modelContext: ModelContext) async throws -> ContractAnalysisResult {
+        let result = try await engine.analyze(text: document.rawText) { [weak self] update in
+            self?.progress = update
+        }
+        if Task.isCancelled { throw ContractAnalysisError.cancelled }
+        try Self.save(result, to: document, in: modelContext)
+        progress = AnalysisProgress(message: "Done", fraction: 1, clausesFound: result.clauses.count)
+        return result
+    }
 
-    private let chunkingService = TextChunkingService()
+    // MARK: - Saving
 
-    /// Runs the full multi-pass analysis pipeline on a document's raw text.
-    /// Returns a populated DocumentAnalysis and array of ContractClause objects.
-    func analyzeDocument(_ document: LegalDocument, modelContext: ModelContext) async throws {
-        let text = document.rawText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { throw AnalysisError.emptyText }
+    static func save(_ result: ContractAnalysisResult, to document: LegalDocument, in context: ModelContext) throws {
+        // Remove the old analysis first. Re-analyzing used to add a second set of clauses
+        // next to the first and leave the old analysis behind as an orphan.
+        if let old = document.analysis {
+            document.analysis = nil
+            context.delete(old)
+        }
+        for clause in document.clauses ?? [] {
+            context.delete(clause)
+        }
+        document.clauses = []
 
-        let totalSteps = Double(AnalysisStep.allCases.count)
-        var stepIndex = 0.0
-
-        func advanceStep(_ step: AnalysisStep) {
-            currentStep = step
-            stepIndex += 1
-            progress = stepIndex / totalSteps
+        document.documentType = DocumentType(result.documentType)
+        let newTitle = result.title.trimmed
+        if !newTitle.isEmpty, AppConstants.placeholderTitles.contains(document.title) {
+            document.title = String(newTitle.prefix(80))
         }
 
-        // Pass 1: Summary
-        advanceStep(.summarizing)
-        let summary = try await generateSummary(for: text)
-        guard !isCancelled else { throw AnalysisError.cancelled }
-
-        // Pass 2: Clause Extraction (chunked)
-        advanceStep(.extractingClauses)
-        let chunks = chunkingService.chunkText(text)
-        var allClauses: [ExtractedClause] = []
-        for chunk in chunks {
-            let extraction = try await extractClauses(from: chunk.text)
-            allClauses.append(contentsOf: extraction.clauses)
+        let partyInfos = result.parties.map { PartyInfo(name: $0.name, role: $0.role, obligations: $0.obligations) }
+        let obligationInfos = result.parties.flatMap { party in
+            party.obligations.map { ObligationInfo(party: party.name, description: $0, isRecurring: false) }
         }
-        guard !isCancelled else { throw AnalysisError.cancelled }
+        let dateInfos = result.dates.map { KeyDateInfo(label: $0.label, dateString: $0.value, isDeadline: $0.isDeadline) }
 
-        // Pass 3: Party Extraction
-        advanceStep(.identifyingParties)
-        let parties = try await extractParties(from: text)
-        guard !isCancelled else { throw AnalysisError.cancelled }
-
-        // Pass 4: Key Date Extraction
-        advanceStep(.findingDates)
-        let dates = try await extractDates(from: text)
-        guard !isCancelled else { throw AnalysisError.cancelled }
-
-        // Pass 5: Risk Assessment
-        advanceStep(.assessingRisk)
-        let risk = try await assessRisk(for: text)
-        guard !isCancelled else { throw AnalysisError.cancelled }
-
-        // Pass 6: Save to SwiftData
-        advanceStep(.saving)
-
-        // Map DocumentType from AI output
-        if let docType = DocumentType(rawValue: summary.documentType) {
-            document.documentType = docType
-        }
-
-        // Create party JSON — split obligations string into individual items
-        let partyInfos = parties.parties.map { party in
-            let items = party.obligations
-                .components(separatedBy: ". ")
-                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: ".")) }
-                .filter { !$0.isEmpty }
-            return PartyInfo(name: party.name, role: party.role, obligations: items.isEmpty ? [party.obligations] : items)
-        }
-        let partiesJSON = (try? String(data: JSONEncoder().encode(partyInfos), encoding: .utf8)) ?? "[]"
-
-        // Create obligation JSON from party data
-        let obligationInfos = parties.parties.map { party in
-            ObligationInfo(party: party.name, description: party.obligations, isRecurring: false)
-        }
-        let obligationsJSON = (try? String(data: JSONEncoder().encode(obligationInfos), encoding: .utf8)) ?? "[]"
-
-        // Create date JSON
-        let dateInfos = dates.dates.map { date in
-            KeyDateInfo(label: date.label, dateString: date.dateString, isDeadline: date.isDeadline)
-        }
-        let datesJSON = (try? String(data: JSONEncoder().encode(dateInfos), encoding: .utf8)) ?? "[]"
-
-        // Map risk level
-        let riskLevel = RiskLevel(rawValue: risk.overallRisk) ?? .medium
-
-        // Create risk detail JSON
-        let topConcernsJSON = (try? String(data: JSONEncoder().encode(risk.topConcerns), encoding: .utf8)) ?? "[]"
-        let positiveAspectsJSON = (try? String(data: JSONEncoder().encode(risk.positiveAspects), encoding: .utf8)) ?? "[]"
-
-        // Create analysis
         let analysis = DocumentAnalysis(
-            plainEnglishSummary: summary.summary,
-            overallRiskLevel: riskLevel,
-            riskScore: min(max(risk.riskScore, 0), 100),
-            partiesJSON: partiesJSON,
-            keyDatesJSON: datesJSON,
-            obligationsJSON: obligationsJSON,
-            riskExplanation: risk.explanation,
-            topConcernsJSON: topConcernsJSON,
-            positiveAspectsJSON: positiveAspectsJSON,
+            plainEnglishSummary: result.summary,
+            overallRiskLevel: RiskLevel(result.riskLevel),
+            riskScore: result.riskScore,
+            partiesJSON: encode(partyInfos),
+            keyDatesJSON: encode(dateInfos),
+            obligationsJSON: encode(obligationInfos),
+            riskExplanation: result.riskExplanation,
+            topConcernsJSON: encode(result.topConcerns),
+            positiveAspectsJSON: encode(result.positiveAspects),
+            questionsJSON: encode(result.questionsToAsk),
             document: document
         )
-        modelContext.insert(analysis)
+        context.insert(analysis)
+        document.analysis = analysis
 
-        // Create clauses
-        for (index, clause) in allClauses.enumerated() {
-            let clauseCategory = ClauseCategory(rawValue: clause.category) ?? .other
-            let clauseRisk = RiskLevel(rawValue: clause.riskLevel) ?? .medium
-
+        var clauses: [ContractClause] = []
+        for (index, clause) in result.clauses.enumerated() {
             let contractClause = ContractClause(
                 title: clause.title,
-                originalText: clause.originalText,
+                originalText: clause.quote,
                 plainEnglishExplanation: clause.explanation,
-                riskLevel: clauseRisk,
+                riskLevel: RiskLevel(clause.risk),
                 riskReason: clause.riskReason,
-                category: clauseCategory,
+                category: ClauseCategory(clause.category),
                 sortOrder: index,
                 document: document
             )
-            modelContext.insert(contractClause)
+            context.insert(contractClause)
+            clauses.append(contractClause)
         }
-
+        document.clauses = clauses
         document.dateModified = Date()
-        try modelContext.save()
-
-        currentStep = nil
-        progress = 1.0
+        try context.save()
     }
 
-    /// Cancels the in-progress analysis.
-    func cancel() {
-        isCancelled = true
+    private static func encode<T: Encodable>(_ value: T) -> String {
+        (try? String(data: JSONEncoder().encode(value), encoding: .utf8)) ?? "[]"
+    }
+}
+
+// MARK: - AI enum → stored enum
+
+extension RiskLevel {
+    init(_ risk: AIRisk) {
+        switch risk {
+        case .low: self = .low
+        case .medium: self = .medium
+        case .high: self = .high
+        }
+    }
+}
+
+extension ClauseCategory {
+    init(_ category: AIClauseCategory) {
+        switch category {
+        case .autoRenewal: self = .autoRenewal
+        case .termination: self = .termination
+        case .penalty: self = .penalty
+        case .nonCompete: self = .nonCompete
+        case .liability: self = .liability
+        case .indemnification: self = .indemnification
+        case .confidentiality: self = .confidentiality
+        case .intellectualProperty: self = .intellectualProperty
+        case .disputeResolution: self = .disputeResolution
+        case .payment: self = .payment
+        case .other: self = .other
+        }
+    }
+}
+
+extension DocumentType {
+    init(_ type: AIDocumentType) {
+        switch type {
+        case .lease: self = .lease
+        case .employment: self = .employment
+        case .nda: self = .nda
+        case .freelance: self = .freelance
+        case .service: self = .service
+        case .other: self = .other
+        }
     }
 
-    /// Resets progress state.
-    func reset() {
-        currentStep = nil
-        progress = 0
-        isCancelled = false
-    }
-
-    // MARK: - Private AI Calls
-
-    private func generateSummary(for text: String) async throws -> ContractSummaryOutput {
-        let session = LanguageModelSession()
-        let prompt = """
-        Analyze this contract and provide a summary. Focus on what matters most to a non-lawyer:
-
-        \(text.prefix(12000))
-        """
-        return try await session.respond(to: prompt, generating: ContractSummaryOutput.self).content
-    }
-
-    private func extractClauses(from text: String) async throws -> ClauseExtractionOutput {
-        let session = LanguageModelSession()
-        let prompt = """
-        Extract the most important clauses from this contract section. \
-        Focus on clauses that could affect the signer's rights, obligations, or finances:
-
-        \(text)
-        """
-        return try await session.respond(to: prompt, generating: ClauseExtractionOutput.self).content
-    }
-
-    private func extractParties(from text: String) async throws -> PartyExtractionOutput {
-        let session = LanguageModelSession()
-        let prompt = """
-        Identify all parties mentioned in this contract, their roles, and key obligations:
-
-        \(text.prefix(12000))
-        """
-        return try await session.respond(to: prompt, generating: PartyExtractionOutput.self).content
-    }
-
-    private func extractDates(from text: String) async throws -> KeyDateExtractionOutput {
-        let session = LanguageModelSession()
-        let prompt = """
-        Find all important dates, deadlines, and time periods in this contract:
-
-        \(text.prefix(12000))
-        """
-        return try await session.respond(to: prompt, generating: KeyDateExtractionOutput.self).content
-    }
-
-    private func assessRisk(for text: String) async throws -> RiskAssessmentOutput {
-        let session = LanguageModelSession()
-        let prompt = """
-        Assess the overall risk of this contract for the person signing it. \
-        Consider unfavorable terms, missing protections, and potential pitfalls:
-
-        \(text.prefix(12000))
-        """
-        return try await session.respond(to: prompt, generating: RiskAssessmentOutput.self).content
+    var displayName: String {
+        switch self {
+        case .lease: return "Lease"
+        case .employment: return "Employment"
+        case .nda: return "NDA"
+        case .freelance: return "Freelance"
+        case .service: return "Service"
+        case .other: return "Other"
+        }
     }
 }

@@ -2,90 +2,75 @@ import Foundation
 import PDFKit
 import UIKit
 
-@Observable @MainActor
+@MainActor
 final class PDFService {
 
     enum PDFError: LocalizedError {
         case failedToLoadDocument
         case noTextExtracted
         case noPages
+        case locked
 
         var errorDescription: String? {
             switch self {
-            case .failedToLoadDocument:
-                return "Failed to load the PDF document."
-            case .noTextExtracted:
-                return "No text could be extracted from the PDF."
-            case .noPages:
-                return "The PDF contains no pages."
+            case .failedToLoadDocument: return "Failed to open the PDF."
+            case .noTextExtracted: return "No text could be read from this PDF."
+            case .noPages: return "The PDF has no pages."
+            case .locked: return "This PDF is password-protected. Open it in Files, remove the password, then import it again."
             }
         }
     }
 
     private let ocrService = OCRService()
+    /// Scanned PDFs: read at most this many pages with OCR.
+    static let maxOCRPages = 60
 
-    /// Extracts text from a PDF at the given URL.
-    /// Tries direct text extraction first; falls back to OCR for scanned pages.
+    /// Extracts text from a PDF. Uses the embedded text when it exists; falls back to OCR for scanned pages.
     func extractText(from url: URL) async throws -> (text: String, pageCount: Int) {
-        guard let document = PDFDocument(url: url) else {
-            throw PDFError.failedToLoadDocument
-        }
+        guard let document = PDFDocument(url: url) else { throw PDFError.failedToLoadDocument }
+        if document.isLocked { throw PDFError.locked }
 
         let pageCount = document.pageCount
-        guard pageCount > 0 else {
-            throw PDFError.noPages
+        guard pageCount > 0 else { throw PDFError.noPages }
+
+        var pages: [String] = []
+        var emptyPages: [Int] = []
+        for index in 0..<pageCount {
+            let text = document.page(at: index)?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if text.count > 40 { pages.append(text) } else { pages.append(""); emptyPages.append(index) }
         }
 
-        // Try direct text extraction
-        var directText = ""
-        for i in 0..<pageCount {
-            if let page = document.page(at: i), let pageText = page.string {
-                directText += pageText + "\n\n"
+        // OCR only the pages without embedded text (mixed PDFs: typed pages + a scanned signature page).
+        for index in emptyPages.prefix(Self.maxOCRPages) {
+            guard let page = document.page(at: index), let image = render(page) else { continue }
+            if let text = try? await ocrService.recognizeText(in: OCRService.PageImage(cgImage: image)) {
+                pages[index] = text
             }
         }
 
-        let trimmedDirect = directText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmedDirect.isEmpty && trimmedDirect.count > 50 {
-            return (trimmedDirect, pageCount)
-        }
-
-        // Fallback: OCR each page as an image
-        let ocrText = try await ocrPages(document: document, pageCount: pageCount)
-        let trimmedOCR = ocrText.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard !trimmedOCR.isEmpty else {
-            throw PDFError.noTextExtracted
-        }
-
-        return (trimmedOCR, pageCount)
+        let joined = pages.filter { !$0.isEmpty }.joined(separator: "\n\n")
+        guard !joined.isEmpty else { throw PDFError.noTextExtracted }
+        return (joined, pageCount)
     }
 
-    /// Generates a thumbnail image for the first page of a PDF.
     func generateThumbnail(from url: URL, size: CGSize = CGSize(width: 200, height: 260)) -> UIImage? {
-        guard let document = PDFDocument(url: url),
-              let page = document.page(at: 0) else { return nil }
+        guard let document = PDFDocument(url: url), let page = document.page(at: 0) else { return nil }
         return page.thumbnail(of: size, for: .mediaBox)
     }
 
-    // MARK: - Private
-
-    private func ocrPages(document: PDFDocument, pageCount: Int) async throws -> String {
-        var pages: [String] = []
-        for i in 0..<pageCount {
-            guard let page = document.page(at: i) else { continue }
-            let bounds = page.bounds(for: .mediaBox)
-            let renderer = UIGraphicsImageRenderer(size: bounds.size)
-            let image = renderer.image { context in
-                UIColor.white.setFill()
-                context.fill(bounds)
-                context.cgContext.translateBy(x: 0, y: bounds.height)
-                context.cgContext.scaleBy(x: 1, y: -1)
-                page.draw(with: .mediaBox, to: context.cgContext)
-            }
-            if let pageText = try? await ocrService.recognizeText(in: image) {
-                pages.append(pageText)
-            }
+    /// Renders a page at 2x so small print is sharp enough for OCR (1.0 rendered at 1x).
+    private func render(_ page: PDFPage) -> CGImage? {
+        let bounds = page.bounds(for: .mediaBox)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let renderer = UIGraphicsImageRenderer(size: bounds.size, format: format)
+        let image = renderer.image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: bounds.size))
+            context.cgContext.translateBy(x: 0, y: bounds.height)
+            context.cgContext.scaleBy(x: 1, y: -1)
+            page.draw(with: .mediaBox, to: context.cgContext)
         }
-        return pages.joined(separator: "\n\n")
+        return image.cgImage
     }
 }

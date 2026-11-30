@@ -70,11 +70,11 @@ struct HelpView: View {
                     )
 
                     helpSection(
-                        id: "pro",
-                        icon: "crown.fill",
+                        id: "requirements",
+                        icon: "iphone.gen3",
                         color: Color(red: 0.85, green: 0.65, blue: 0.1),
-                        title: "ContractLens Pro",
-                        items: proItems
+                        title: "Requirements & Purchase",
+                        items: requirementItems
                     )
 
                     helpSection(
@@ -204,25 +204,31 @@ struct HelpView: View {
             icon: "doc.fill",
             iconColor: .clNavy,
             title: "Import a PDF",
-            body: "Tap the + button in the top right, then choose \"Import PDF\". Select any contract or legal document from your Files app. The text is extracted automatically."
+            body: "Tap + in the top right, then \"Import PDF\", and pick a contract from the Files app. Typed PDFs are read instantly; scanned PDFs are read page by page with on-device text recognition."
+        ),
+        HelpItem(
+            icon: "square.and.arrow.down.fill",
+            iconColor: .clSky,
+            title: "Open From Mail, Files, or Safari",
+            body: "Got a lease or offer letter as an email attachment? Open it, tap Share, then ContractLens. It opens in ContractLens and the analysis starts right away. Works for PDFs and photos."
         ),
         HelpItem(
             icon: "camera.fill",
             iconColor: .clSky,
-            title: "Scan a Physical Document",
-            body: "Tap + and choose \"Scan Document\". Point your camera at each page and tap the shutter. You can scan multiple pages — they'll be combined into one document. Requires a real device (not available in Simulator)."
+            title: "Scan a Paper Document",
+            body: "Tap + and choose \"Scan Document\". Scan each page with your camera; all pages become one document."
         ),
         HelpItem(
             icon: "photo.fill",
             iconColor: Color(red: 0.2, green: 0.7, blue: 0.3),
-            title: "Import from Photos",
-            body: "Tap + and choose \"Import from Photos\". Select a photo you've already taken of a document. The app uses on-device OCR to extract the text."
+            title: "Import From Photos",
+            body: "Tap + and choose \"Import from Photos\". You can pick several photos at once — pick them in page order and they become one document."
         ),
         HelpItem(
             icon: "lightbulb.fill",
             iconColor: Color(red: 0.9, green: 0.7, blue: 0.1),
             title: "Tips for Best Results",
-            body: "For scans and photos, use good lighting and keep pages flat. The cleaner the image, the more accurate the text extraction — and the better the AI analysis will be."
+            body: "Use the original PDF when you have it. For scans and photos, use good light and keep pages flat. Check the Text tab after importing: if the text looks wrong there, the analysis will be too."
         )
     ]}
 
@@ -230,26 +236,26 @@ struct HelpView: View {
         HelpItem(
             icon: "sparkles",
             iconColor: Color(red: 0.6, green: 0.3, blue: 0.9),
-            title: "How to Analyze a Document",
-            body: "Tap a document in your list to open it. You'll see a \"Analyze Document\" button — tap it to start. The AI runs entirely on your device, so no internet connection is needed."
+            title: "How Analysis Works",
+            body: "After you import a document, ContractLens starts reading it right away. Apple Intelligence reads the contract section by section — every page, not just the first few — then scores the whole thing. You can also tap \"Analyze Document\" on any document that hasn't been analyzed."
         ),
         HelpItem(
             icon: "clock.fill",
             iconColor: .clSky,
             title: "How Long Does It Take?",
-            body: "Most contracts analyze in 15–45 seconds depending on their length. A progress screen shows what the AI is doing at each step. You can cancel at any time with the Cancel button."
+            body: "About 20 seconds per page; a 5-page lease takes around 2 minutes. The progress screen shows which section is being read and how many clauses have been found. Keep ContractLens open while it works. You can cancel at any time."
+        ),
+        HelpItem(
+            icon: "exclamationmark.bubble.fill",
+            iconColor: .clRiskMedium,
+            title: "If Analysis Doesn't Finish",
+            body: "You'll see a message saying why, with a Try Again button. If ContractLens says part of a document couldn't be read, try the original PDF or a clearer scan. Apple Intelligence currently reads English documents best."
         ),
         HelpItem(
             icon: "arrow.clockwise.circle.fill",
             iconColor: .clSlate,
             title: "Re-Analyzing a Document",
-            body: "Pro subscribers can re-analyze a document at any time using the ··· menu in the top right of the analysis screen. This is useful if you want a fresh read after making notes."
-        ),
-        HelpItem(
-            icon: "chart.bar.fill",
-            iconColor: Color(red: 0.9, green: 0.55, blue: 0.1),
-            title: "Free Tier Limits",
-            body: "Free accounts can analyze 3 documents per month and see the first 3 clauses. Upgrade to Pro for unlimited analyses and full clause access."
+            body: "Open the document, tap ··· in the top right, and choose Re-Analyze. The new results replace the old ones."
         )
     ]}
 
@@ -258,37 +264,49 @@ struct HelpView: View {
             icon: "doc.text.fill",
             iconColor: .clNavy,
             title: "Summary Tab",
-            body: "A plain-English overview of the contract: what it is, the overall risk level (Low / Medium / High), the top concerns to be aware of, and the positive aspects working in your favour."
+            body: "The overall risk score (0–100) and why, the top concerns, what works in your favor, and a plain-English summary of the whole contract."
+        ),
+        HelpItem(
+            icon: "questionmark.bubble.fill",
+            iconColor: .clSky,
+            title: "Questions to Ask Before Signing",
+            body: "At the bottom of the Summary tab, ContractLens suggests questions to ask the landlord, employer, or other side before you sign. Tap Copy to paste them into an email or text."
         ),
         HelpItem(
             icon: "list.bullet.clipboard.fill",
             iconColor: .clSky,
             title: "Clauses Tab",
-            body: "Every identified clause with its own risk rating and a plain-English explanation. Free accounts see the first 3 clauses. Pro unlocks all of them. Tap any clause to read the full explanation."
+            body: "Every important clause with its risk rating and a plain-English explanation. Filter by risk level, and tap any clause to see why it got that rating and the words it comes from. Use the flag button to mark clauses you want to discuss."
         ),
         HelpItem(
             icon: "person.2.fill",
             iconColor: Color(red: 0.6, green: 0.3, blue: 0.9),
             title: "Parties Tab",
-            body: "Lists everyone named in the contract — their role (e.g. Employer, Employee, Landlord) and any key obligations attributed to them."
+            body: "Everyone named in the contract and their role (for example Landlord, Tenant, Employer)."
         ),
         HelpItem(
             icon: "calendar",
             iconColor: Color(red: 0.9, green: 0.55, blue: 0.1),
             title: "Dates Tab",
-            body: "All important dates and deadlines extracted from the contract — start dates, end dates, notice periods, renewal windows, and payment due dates."
+            body: "Start and end dates, notice periods, renewal windows, and payment due dates. Deadlines — things you must do by a certain time — are marked."
         ),
         HelpItem(
             icon: "text.alignleft",
             iconColor: .clSlate,
-            title: "Full Text Tab",
-            body: "The complete extracted text of your document. Use the search bar at the top to find specific words or phrases — matching text is highlighted as you type."
+            title: "Text Tab",
+            body: "The full text ContractLens read from your document. Search for any word or phrase; matches are highlighted."
         ),
         HelpItem(
             icon: "exclamationmark.triangle.fill",
             iconColor: .clRiskHigh,
             title: "Understanding Risk Levels",
-            body: "Green = Low risk (standard, fair terms). Yellow = Medium risk (worth reviewing carefully). Red = High risk (unusual, one-sided, or potentially harmful clauses). Always consult a lawyer for important decisions."
+            body: "Green = low risk (standard, fair terms). Yellow = medium (read carefully). Red = high (unusual, one-sided, or costly). The overall score blends Apple Intelligence's assessment with the risk of every clause found. Always talk to a lawyer before important decisions."
+        ),
+        HelpItem(
+            icon: "square.and.arrow.up.fill",
+            iconColor: .clSky,
+            title: "Share a PDF Report",
+            body: "Open an analyzed document, tap ··· in the top right, and choose \"Share PDF Report\". The report includes the score, summary, concerns, questions to ask, dates, and every clause — handy to send to a lawyer or a roommate."
         )
     ]}
 
@@ -300,61 +318,67 @@ struct HelpView: View {
             body: "Tap any document card in the main list to open it and view (or start) its analysis."
         ),
         HelpItem(
-            icon: "hand.point.up.left.fill",
+            icon: "pencil",
             iconColor: .clNavy,
-            title: "Delete or Favorite",
-            body: "Long-press any document card to reveal options: Favorite (stars the document for quick access) or Delete (permanently removes the document and its analysis after confirmation)."
+            title: "Rename, Favorite, or Delete",
+            body: "Long-press a document card for Rename, Favorite, and Delete. You can also rename from the ··· menu inside a document. Analyzed documents get a descriptive name automatically if you haven't named them."
         ),
         HelpItem(
             icon: "magnifyingglass",
             iconColor: Color(red: 0.6, green: 0.3, blue: 0.9),
             title: "Search Your Documents",
-            body: "Use the search bar at the bottom of the main screen to find documents by title."
+            body: "Pull down on the main screen to show the search bar. Search looks through titles, document types, and the full text of every document."
         ),
         HelpItem(
             icon: "line.3.horizontal.decrease.circle.fill",
             iconColor: Color(red: 0.9, green: 0.55, blue: 0.1),
             title: "Sort & Filter",
-            body: "Tap the filter icon (top right, next to +) to sort by date or name, or filter by document type — contracts, leases, NDAs, employment agreements, and more."
-        ),
-        HelpItem(
-            icon: "trash.fill",
-            iconColor: .clRiskHigh,
-            title: "Delete Everything",
-            body: "Go to Settings → Data → Delete All Documents to wipe all documents and analyses at once. This cannot be undone."
-        )
-    ]}
-
-    private var proItems: [HelpItem] {[
-        HelpItem(
-            icon: "crown.fill",
-            iconColor: Color(red: 0.85, green: 0.65, blue: 0.1),
-            title: "What's Included in Pro",
-            body: "Unlimited analyses, all clauses revealed, PDF export, re-analyze documents, unlimited document history, and iCloud sync across all your devices."
-        ),
-        HelpItem(
-            icon: "dollarsign.circle.fill",
-            iconColor: .clRiskLow,
-            title: "One-Time Purchase",
-            body: "ContractLens Pro is a one-time $4.99 purchase — not a subscription. Pay once and it's yours forever, including all future updates."
-        ),
-        HelpItem(
-            icon: "square.and.arrow.up.fill",
-            iconColor: .clSky,
-            title: "Export as PDF",
-            body: "Pro subscribers can export any analysis as a formatted PDF report. Open the document, tap ··· in the top right, and choose \"Export as PDF\"."
-        ),
-        HelpItem(
-            icon: "arrow.clockwise",
-            iconColor: .clSlate,
-            title: "Restore Your Purchase",
-            body: "Already purchased Pro on another device or after reinstalling? Go to Settings → Subscription → Restore Purchase, or tap \"Restore Purchase\" on the upgrade screen."
+            body: "Tap the filter icon in the top right to sort by date or name, or show only one type: leases, employment agreements, NDAs, freelance and service contracts."
         ),
         HelpItem(
             icon: "icloud.fill",
             iconColor: .clSky,
             title: "iCloud Sync",
-            body: "Pro subscribers can enable iCloud Sync in Settings to keep documents and analyses in sync across all their iPhone and iPad devices. Requires an app restart to take effect after toggling."
+            body: "Turn on iCloud Sync in Settings to keep documents on all your iPhones and iPads. Close and reopen ContractLens after switching it on or off; your existing documents come with you."
+        ),
+        HelpItem(
+            icon: "faceid",
+            iconColor: .clNavy,
+            title: "App Lock",
+            body: "Turn on App Lock in Settings to require Face ID, Touch ID, or your passcode each time ContractLens opens."
+        ),
+        HelpItem(
+            icon: "trash.fill",
+            iconColor: .clRiskHigh,
+            title: "Delete Everything",
+            body: "Settings → Data → Delete All Documents removes every document and analysis (on all devices, if iCloud Sync is on). This can't be undone."
+        )
+    ]}
+
+    private var requirementItems: [HelpItem] {[
+        HelpItem(
+            icon: "apple.intelligence",
+            iconColor: Color(red: 0.6, green: 0.3, blue: 0.9),
+            title: "Which Devices Work?",
+            body: "Analysis uses Apple Intelligence, so it needs an iPhone 15 Pro, iPhone 15 Pro Max, any iPhone 16 or newer, or an iPad or Mac with an M1 chip or later, with Apple Intelligence turned on in Settings → Apple Intelligence & Siri. On other devices you can still import and read documents, but not analyze them."
+        ),
+        HelpItem(
+            icon: "arrow.down.circle.fill",
+            iconColor: .clSky,
+            title: "\"Apple Intelligence Is Getting Ready\"",
+            body: "Right after you turn on Apple Intelligence, your device downloads its model in the background. Keep it on Wi-Fi and charging; ContractLens is ready as soon as the download finishes."
+        ),
+        HelpItem(
+            icon: "checkmark.seal.fill",
+            iconColor: .clRiskLow,
+            title: "Everything Is Included",
+            body: "ContractLens is a one-time purchase from the App Store. There are no subscriptions, no in-app purchases, and no limits: analyze as many contracts as you like, see every clause, share reports, and use iCloud Sync."
+        ),
+        HelpItem(
+            icon: "wifi.slash",
+            iconColor: .clSlate,
+            title: "Works Offline",
+            body: "Analysis runs on your device, so it works without an internet connection once Apple Intelligence is set up."
         )
     ]}
 
@@ -375,7 +399,7 @@ struct HelpView: View {
             icon: "externaldrive.fill",
             iconColor: .clSky,
             title: "Where Your Data Lives",
-            body: "Documents and analyses are stored in your device's private SwiftData store. With iCloud Sync enabled (Pro), data is stored in your personal iCloud container — only you can access it."
+            body: "Documents and analyses are stored in your device's private SwiftData store. With iCloud Sync turned on, data is stored in your personal iCloud container — only you can access it."
         ),
         HelpItem(
             icon: "exclamationmark.shield.fill",

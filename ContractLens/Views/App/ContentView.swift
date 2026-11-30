@@ -2,39 +2,104 @@ import SwiftUI
 import SwiftData
 import PhotosUI
 
+enum DocumentRoute: Hashable {
+    case document(LegalDocument, autoStart: Bool)
+}
+
 struct ContentView: View {
-    @Environment(SubscriptionService.self) private var subscriptionService
-    @Environment(UsageMeterService.self) private var usageMeterService
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \LegalDocument.dateModified, order: .reverse) private var documents: [LegalDocument]
 
+    @State private var path: [DocumentRoute] = []
     @State private var showingImportSheet = false
     @State private var showingSettings = false
+    @State private var sharedImportError: String?
+    @State private var isImportingShared = false
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             DocumentListView(
                 documents: documents,
                 showingImportSheet: $showingImportSheet,
                 showingSettings: $showingSettings
             )
+            .navigationDestination(for: DocumentRoute.self) { route in
+                switch route {
+                case .document(let document, let autoStart):
+                    AnalysisView(document: document, autoStart: autoStart)
+                }
+            }
+        }
+        .overlay {
+            if isImportingShared {
+                ProgressView("Opening document…")
+                    .padding(24)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+            }
         }
         .sheet(isPresented: $showingImportSheet) {
-            DocumentImportSheet()
+            DocumentImportSheet { document in
+                open(document)
+            }
         }
         .sheet(isPresented: $showingSettings) {
-            NavigationStack {
-                SettingsView()
+            SettingsView()
+        }
+        // "Open in ContractLens" from Files, Mail, Safari, etc.
+        .onOpenURL { url in
+            Task { await importShared(url) }
+        }
+        #if DEBUG
+        // Simulator testing: SIMCTL_CHILD_CL_SEED_FILE=/path/contract.pdf opens a file at launch.
+        .task {
+            let env = ProcessInfo.processInfo.environment
+            if env["CL_DEMO_ANALYSIS"] != nil, let seed = env["CL_SEED_FILE"],
+               let document = try? await DocumentImportService().importFile(at: URL(fileURLWithPath: seed), context: modelContext) {
+                try? AIAnalysisService.save(DemoAnalysis.offerLetter(), to: document, in: modelContext)
+                path = [.document(document, autoStart: false)]
+            } else if let seed = env["CL_SEED_FILE"], seed.isEmpty == false {
+                await importShared(URL(fileURLWithPath: seed))
+            } else if ProcessInfo.processInfo.environment["CL_OPEN_FIRST"] != nil, let first = documents.first {
+                path = [.document(first, autoStart: false)]
             }
+        }
+        #endif
+        .alert("Couldn't Open Document", isPresented: .init(
+            get: { sharedImportError != nil },
+            set: { if !$0 { sharedImportError = nil } }
+        )) {
+            Button("OK", role: .cancel) { sharedImportError = nil }
+        } message: {
+            Text(sharedImportError ?? "")
+        }
+    }
+
+    private func open(_ document: LegalDocument) {
+        path = [.document(document, autoStart: true)]
+    }
+
+    private func importShared(_ url: URL) async {
+        guard url.isFileURL else { return }
+        isImportingShared = true
+        defer { isImportingShared = false }
+        do {
+            let document = try await DocumentImportService().importFile(at: url, context: modelContext)
+            showingImportSheet = false
+            showingSettings = false
+            open(document)
+        } catch {
+            sharedImportError = error.localizedDescription
         }
     }
 }
 
 struct DocumentImportSheet: View {
+    let onImported: (LegalDocument) -> Void
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @State private var viewModel = DocumentImportViewModel()
-    @State private var selectedPhotoItem: PhotosPickerItem?
+    @State private var selectedPhotoItems: [PhotosPickerItem] = []
 
     var body: some View {
         NavigationStack {
@@ -50,54 +115,48 @@ struct DocumentImportSheet: View {
                         icon: "camera.fill",
                         color: .clSky
                     ) {
-                        viewModel.selectCamera()
+                        viewModel.showingCamera = true
                     }
+                    .disabled(viewModel.isProcessing)
 
                     ImportOptionButton(
                         title: "Import PDF",
-                        subtitle: "Choose a PDF from your files",
+                        subtitle: "Choose a PDF from Files",
                         icon: "doc.fill",
                         color: .clNavy
                     ) {
-                        viewModel.selectFileImporter()
+                        viewModel.showingFileImporter = true
                     }
+                    .disabled(viewModel.isProcessing)
 
                     PhotosPicker(
-                        selection: $selectedPhotoItem,
+                        selection: $selectedPhotoItems,
+                        maxSelectionCount: 30,
+                        selectionBehavior: .ordered,
                         matching: .images
                     ) {
-                        HStack(spacing: 16) {
-                            Image(systemName: "photo.fill")
-                                .font(.title2)
-                                .foregroundStyle(.white)
-                                .frame(width: 48, height: 48)
-                                .background(.green, in: RoundedRectangle(cornerRadius: 12))
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Import from Photos")
-                                    .font(.headline)
-                                    .foregroundStyle(.primary)
-                                Text("Select a photo of a document")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-
-                            Spacer()
-
-                            Image(systemName: "chevron.right")
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding()
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                        ImportOptionRow(
+                            title: "Import from Photos",
+                            subtitle: "Pick one or more photos of the pages, in order",
+                            icon: "photo.fill",
+                            color: .green
+                        )
                     }
                     .buttonStyle(.plain)
+                    .disabled(viewModel.isProcessing)
                 }
                 .padding(.horizontal)
 
                 if viewModel.isProcessing {
-                    ProgressView("Processing document...")
+                    ProgressView("Reading the text…")
                         .padding()
                 }
+
+                Text("You can also open a PDF from Files, Mail, or Safari: tap Share, then ContractLens.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
 
                 Spacer()
             }
@@ -108,11 +167,9 @@ struct DocumentImportSheet: View {
             }
             .fullScreenCover(isPresented: $viewModel.showingCamera) {
                 CameraScannerView { images in
-                    Task {
-                        await viewModel.importCameraImages(images, context: modelContext)
-                        if case .success = viewModel.importState { dismiss() }
-                    }
+                    Task { await finish(viewModel.importCameraImages(images, context: modelContext)) }
                 }
+                .ignoresSafeArea()
             }
             .fileImporter(
                 isPresented: $viewModel.showingFileImporter,
@@ -122,39 +179,48 @@ struct DocumentImportSheet: View {
                 switch result {
                 case .success(let urls):
                     if let url = urls.first {
-                        Task {
-                            await viewModel.importPDF(from: url, context: modelContext)
-                            if case .success = viewModel.importState { dismiss() }
-                        }
+                        Task { await finish(viewModel.importPDF(from: url, context: modelContext)) }
                     }
                 case .failure(let error):
-                    viewModel.importState = .error(error.localizedDescription)
+                    viewModel.errorMessage = error.localizedDescription
                 }
             }
-            .onChange(of: selectedPhotoItem) {
-                guard let item = selectedPhotoItem else { return }
-                selectedPhotoItem = nil
+            .onChange(of: selectedPhotoItems) {
+                let items = selectedPhotoItems
+                guard !items.isEmpty else { return }
+                selectedPhotoItems = []
                 Task {
-                    if let data = try? await item.loadTransferable(type: Data.self),
-                       let image = UIImage(data: data) {
-                        await viewModel.importPhoto(image, context: modelContext)
-                        if case .success = viewModel.importState { dismiss() }
-                    } else {
-                        viewModel.importState = .error("Failed to load the selected photo.")
+                    var images: [UIImage] = []
+                    for item in items {
+                        if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                            images.append(image)
+                        }
                     }
+                    guard !images.isEmpty else {
+                        viewModel.errorMessage = "Failed to load the selected photos."
+                        return
+                    }
+                    await finish(viewModel.importPhotos(images, context: modelContext))
                 }
             }
             .alert("Import Error", isPresented: .init(
-                get: { if case .error = viewModel.importState { return true } else { return false } },
-                set: { if !$0 { viewModel.dismiss() } }
+                get: { viewModel.errorMessage != nil },
+                set: { if !$0 { viewModel.errorMessage = nil } }
             )) {
-                Button("OK") { viewModel.dismiss() }
+                Button("OK", role: .cancel) { viewModel.errorMessage = nil }
             } message: {
-                if case .error(let msg) = viewModel.importState {
-                    Text(msg)
-                }
+                Text(viewModel.errorMessage ?? "")
             }
         }
+        .interactiveDismissDisabled(viewModel.isProcessing)
+    }
+
+    private func finish(_ document: LegalDocument?) async {
+        guard let document else { return }
+        dismiss()
+        // Let the sheet finish closing before pushing the document screen.
+        try? await Task.sleep(for: .milliseconds(350))
+        onImported(document)
     }
 }
 
@@ -167,30 +233,42 @@ struct ImportOptionButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 16) {
-                Image(systemName: icon)
-                    .font(.title2)
-                    .foregroundStyle(.white)
-                    .frame(width: 48, height: 48)
-                    .background(color, in: RoundedRectangle(cornerRadius: 12))
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(.tertiary)
-            }
-            .padding()
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+            ImportOptionRow(title: title, subtitle: subtitle, icon: icon, color: color)
         }
         .buttonStyle(.plain)
+    }
+}
+
+struct ImportOptionRow: View {
+    let title: String
+    let subtitle: String
+    let icon: String
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: icon)
+                .font(.title2)
+                .foregroundStyle(.white)
+                .frame(width: 48, height: 48)
+                .background(color, in: RoundedRectangle(cornerRadius: 12))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                Text(subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            Image(systemName: "chevron.right")
+                .foregroundStyle(.tertiary)
+        }
+        .padding()
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .contentShape(Rectangle())
     }
 }

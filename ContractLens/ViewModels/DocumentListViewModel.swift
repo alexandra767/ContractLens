@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-@Observable
+@Observable @MainActor
 final class DocumentListViewModel {
 
     var searchText = ""
@@ -20,22 +20,16 @@ final class DocumentListViewModel {
     }
 
     /// Filters and sorts documents based on current search/filter state.
-    func filteredDocuments(_ documents: [LegalDocument], isPro: Bool = true) -> [LegalDocument] {
+    func filteredDocuments(_ documents: [LegalDocument]) -> [LegalDocument] {
         var result = documents
 
-        // Enforce 30-day history limit for free users
-        if !isPro {
-            let cutoffDate = Calendar.current.date(byAdding: .day, value: -AppConstants.freeHistoryDays, to: Date()) ?? Date()
-            result = result.filter { $0.dateCreated >= cutoffDate }
-        }
-
         // Filter by search text
-        if !searchText.isEmpty {
-            let query = searchText.lowercased()
+        let query = searchText.trimmingCharacters(in: .whitespaces)
+        if !query.isEmpty {
             result = result.filter { document in
-                document.title.lowercased().contains(query) ||
-                document.rawText.lowercased().contains(query) ||
-                document.documentType.rawValue.lowercased().contains(query)
+                document.title.localizedCaseInsensitiveContains(query) ||
+                document.documentType.displayName.localizedCaseInsensitiveContains(query) ||
+                document.rawText.localizedCaseInsensitiveContains(query)
             }
         }
 

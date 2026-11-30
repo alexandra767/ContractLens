@@ -21,14 +21,14 @@ enum RiskLevel: String, Codable, CaseIterable {
 // MARK: - Helper Structs
 
 struct PartyInfo: Codable, Identifiable {
-    var id: String { name }
+    var id: String { name + "|" + role }
     var name: String
     var role: String
     var obligations: [String]
 }
 
 struct KeyDateInfo: Codable, Identifiable {
-    var id: String { label }
+    var id: String { label + "|" + dateString }
     var label: String
     var dateString: String
     var isDeadline: Bool
@@ -55,6 +55,8 @@ final class DocumentAnalysis {
     var riskExplanation: String = ""
     var topConcernsJSON: String = "[]"
     var positiveAspectsJSON: String = "[]"
+    /// Added in 1.0.1. Needs the CloudKit Production schema deployed before release.
+    var questionsJSON: String = "[]"
     var dateAnalyzed: Date = Date()
 
     var document: LegalDocument?
@@ -86,6 +88,11 @@ final class DocumentAnalysis {
         return (try? JSONDecoder().decode([String].self, from: data)) ?? []
     }
 
+    var questionsToAsk: [String] {
+        guard let data = questionsJSON.data(using: .utf8) else { return [] }
+        return (try? JSONDecoder().decode([String].self, from: data)) ?? []
+    }
+
     init(
         id: UUID = UUID(),
         plainEnglishSummary: String,
@@ -97,6 +104,7 @@ final class DocumentAnalysis {
         riskExplanation: String = "",
         topConcernsJSON: String = "[]",
         positiveAspectsJSON: String = "[]",
+        questionsJSON: String = "[]",
         dateAnalyzed: Date = Date(),
         document: LegalDocument? = nil
     ) {
@@ -110,6 +118,7 @@ final class DocumentAnalysis {
         self.riskExplanation = riskExplanation
         self.topConcernsJSON = topConcernsJSON
         self.positiveAspectsJSON = positiveAspectsJSON
+        self.questionsJSON = questionsJSON
         self.dateAnalyzed = dateAnalyzed
         self.document = document
     }

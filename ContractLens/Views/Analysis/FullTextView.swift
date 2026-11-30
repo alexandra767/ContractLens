@@ -75,48 +75,34 @@ struct FullTextView: View {
             .textSelection(.enabled)
     }
 
+    /// Case-insensitive matches found on the original string (1.0 searched a lowercased copy and
+    /// reused its positions, which can point at the wrong letters for some characters).
+    private func matchRanges() -> [Range<String.Index>] {
+        guard !searchText.isEmpty else { return [] }
+        var ranges: [Range<String.Index>] = []
+        var searchStart = text.startIndex
+        while searchStart < text.endIndex,
+              let range = text.range(of: searchText, options: [.caseInsensitive, .diacriticInsensitive], range: searchStart..<text.endIndex) {
+            ranges.append(range)
+            searchStart = range.upperBound
+        }
+        return ranges
+    }
+
     private func buildHighlightedText() -> AttributedString {
         var attributedString = AttributedString(text)
-
-        guard !searchText.isEmpty else { return attributedString }
-
-        let lowerText = text.lowercased()
-        let lowerSearch = searchText.lowercased()
-
-        var searchStart = lowerText.startIndex
-        while let range = lowerText.range(of: lowerSearch, range: searchStart..<lowerText.endIndex) {
-            let attrRange = AttributedString.Index(range.lowerBound, within: attributedString)
-            let attrEnd = AttributedString.Index(range.upperBound, within: attributedString)
-
-            if let start = attrRange, let end = attrEnd {
+        for range in matchRanges() {
+            if let start = AttributedString.Index(range.lowerBound, within: attributedString),
+               let end = AttributedString.Index(range.upperBound, within: attributedString) {
                 attributedString[start..<end].backgroundColor = .yellow
                 attributedString[start..<end].foregroundColor = .black
             }
-
-            searchStart = range.upperBound
         }
-
         return attributedString
     }
 
     private func updateMatchCount() {
-        guard !searchText.isEmpty else {
-            matchCount = 0
-            currentMatchIndex = 0
-            return
-        }
-
-        let lowerText = text.lowercased()
-        let lowerSearch = searchText.lowercased()
-        var count = 0
-        var searchStart = lowerText.startIndex
-
-        while let range = lowerText.range(of: lowerSearch, range: searchStart..<lowerText.endIndex) {
-            count += 1
-            searchStart = range.upperBound
-        }
-
-        matchCount = count
-        currentMatchIndex = count > 0 ? 1 : 0
+        matchCount = matchRanges().count
+        currentMatchIndex = matchCount > 0 ? 1 : 0
     }
 }

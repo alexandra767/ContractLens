@@ -3,10 +3,9 @@ import SwiftUI
 struct AnalysisProgressView: View {
     let viewModel: AnalysisViewModel
 
-    @Environment(\.dismiss) private var dismiss
-
     var body: some View {
-        VStack(spacing: 32) {
+        let progress = viewModel.progress
+        VStack(spacing: 28) {
             Spacer()
 
             ZStack {
@@ -15,36 +14,36 @@ struct AnalysisProgressView: View {
                     .frame(width: 120, height: 120)
 
                 Circle()
-                    .trim(from: 0, to: viewModel.progress)
+                    .trim(from: 0, to: progress.fraction)
                     .stroke(Color.clSky, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                     .frame(width: 120, height: 120)
                     .rotationEffect(.degrees(-90))
-                    .animation(.easeInOut(duration: 0.5), value: viewModel.progress)
+                    .animation(.easeInOut(duration: 0.5), value: progress.fraction)
 
-                Text("\(Int(viewModel.progress * 100))%")
+                Text("\(Int(progress.fraction * 100))%")
                     .font(.title.bold())
                     .foregroundStyle(.clNavy)
+                    .contentTransition(.numericText())
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Analysis progress")
-            .accessibilityValue("\(Int(viewModel.progress * 100)) percent")
+            .accessibilityValue("\(Int(progress.fraction * 100)) percent")
 
             Text("Analyzing Document")
                 .font(.title2.bold())
 
-            if let step = viewModel.currentStep {
-                Text(step.rawValue)
+            VStack(spacing: 6) {
+                Text(progress.message.isEmpty ? "Starting…" : progress.message)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .transition(.opacity)
-                    .animation(.easeInOut, value: step)
+                if progress.clausesFound > 0 {
+                    Text("\(progress.clausesFound) clause\(progress.clausesFound == 1 ? "" : "s") found so far")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .contentTransition(.numericText())
+                }
             }
-
-            ProgressView(value: viewModel.progress)
-                .tint(.clSky)
-                .padding(.horizontal, 60)
-                .accessibilityLabel("Analysis progress bar")
-                .accessibilityValue("\(Int(viewModel.progress * 100)) percent complete")
+            .animation(.easeInOut, value: progress.message)
 
             Button {
                 viewModel.cancelAnalysis()
@@ -57,7 +56,7 @@ struct AnalysisProgressView: View {
 
             Spacer()
 
-            Text("All analysis runs on-device. Your data never leaves this phone.")
+            Text("Keep ContractLens open while it reads. Everything runs on this device and your document never leaves it.")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)
