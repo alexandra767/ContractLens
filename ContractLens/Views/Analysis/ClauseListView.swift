@@ -1,10 +1,16 @@
 import SwiftUI
+import SwiftData
 
 struct ClauseListView: View {
     let clauses: [ContractClause]
 
     @State private var sortByRisk = false
     @State private var selectedClause: ContractClause?
+    /// iPad and Mac: the list on the left, the chosen clause on the right.
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var shownClause: ContractClause?
+
+    private var isWide: Bool { horizontalSizeClass == .regular }
 
     private var displayedClauses: [ContractClause] {
         var result = clauses
@@ -15,6 +21,23 @@ struct ClauseListView: View {
     }
 
     var body: some View {
+        if isWide, !clauses.isEmpty {
+            HStack(spacing: 0) {
+                list
+                    .frame(width: 400)
+                Divider()
+                if let clause = shownClause ?? displayedClauses.first {
+                    ClauseDetailView(clause: clause, embedded: true)
+                        .id(clause.persistentModelID)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
         ScrollView {
             VStack(spacing: 12) {
                 HStack {
@@ -45,9 +68,14 @@ struct ClauseListView: View {
                 // flag button) could never open. Now one tap opens it.
                 ForEach(displayedClauses) { clause in
                     Button {
-                        selectedClause = clause
+                        if isWide { shownClause = clause } else { selectedClause = clause }
                     } label: {
                         ClauseCardView(clause: clause)
+                            .overlay {
+                                if isWide, clause.persistentModelID == (shownClause ?? displayedClauses.first)?.persistentModelID {
+                                    RoundedRectangle(cornerRadius: 12).stroke(Color.clSky, lineWidth: 2).padding(.horizontal)
+                                }
+                            }
                     }
                     .buttonStyle(.plain)
                 }
@@ -55,6 +83,14 @@ struct ClauseListView: View {
             }
             .padding(.vertical)
         }
+        #if DEBUG
+        // Simulator screens: CL_OPEN_CLAUSE=n opens the nth clause's detail.
+        .task {
+            if let n = ProcessInfo.processInfo.environment["CL_OPEN_CLAUSE"].flatMap(Int.init), n < displayedClauses.count {
+                if isWide { shownClause = displayedClauses[n] } else { selectedClause = displayedClauses[n] }
+            }
+        }
+        #endif
         .sheet(item: $selectedClause) { clause in
             NavigationStack {
                 ClauseDetailView(clause: clause)
@@ -108,11 +144,19 @@ struct ClauseCardView: View {
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
 
-                Text(clause.plainEnglishExplanation)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
-                    .multilineTextAlignment(.leading)
+                // The contract's own words (older analyses without them show their saved text).
+                if !clause.originalText.isEmpty {
+                    HighlightedContractText(text: clause.originalText, font: .subheadline)
+                        .foregroundStyle(.primary.opacity(0.85))
+                        .lineLimit(4)
+                        .multilineTextAlignment(.leading)
+                } else {
+                    Text(clause.plainEnglishExplanation)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(3)
+                        .multilineTextAlignment(.leading)
+                }
 
                 HStack {
                     Spacer()
@@ -130,7 +174,7 @@ struct ClauseCardView: View {
         .contentShape(RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(clause.title), \(clause.category.displayName), \(clause.riskLevel.rawValue) risk\(clause.isFlagged ? ", flagged" : ""). \(clause.plainEnglishExplanation)")
+        .accessibilityLabel("\(clause.title), \(clause.category.displayName), \(clause.riskLevel.rawValue) risk\(clause.isFlagged ? ", flagged" : ""). \(clause.originalText.isEmpty ? clause.plainEnglishExplanation : clause.originalText)")
         .accessibilityHint("Double tap for details")
     }
 }

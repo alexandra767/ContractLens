@@ -15,7 +15,7 @@ struct OnboardingView: View {
             OnboardingPage(
                 icon: "doc.text.magnifyingglass",
                 title: "Understand Any Contract Before You Sign",
-                description: "Apple Intelligence reads every page, flags the risky clauses, lists the dates that matter, and explains it all in plain English.",
+                description: "Apple Intelligence reads every page and flags the risky clauses. See each one in the contract's own words, with amounts and deadlines highlighted and what to check.",
                 color: .clSky
             )
             .tag(0)

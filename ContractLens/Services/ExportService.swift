@@ -52,21 +52,24 @@ struct ExportService {
             if let analysis = document.analysis {
                 write("Overall Risk: \(analysis.overallRiskLevel.rawValue.capitalized) (\(analysis.riskScore)/100)",
                       font: .boldSystemFont(ofSize: 15), spacingAfter: 4)
+                if !analysis.reviewedForText.isEmpty {
+                    write("Reviewed for \(analysis.reviewedForText)", font: .systemFont(ofSize: 11), color: .gray, spacingAfter: 6)
+                }
                 if !analysis.riskExplanation.isEmpty {
                     write(analysis.riskExplanation, font: .systemFont(ofSize: 11), spacingAfter: 12)
                 }
 
-                header("Summary")
+                header("About This Review")
                 write(analysis.plainEnglishSummary, font: .systemFont(ofSize: 12), spacingAfter: 14)
 
                 if !analysis.topConcerns.isEmpty {
-                    header("Top Concerns")
+                    header("Look at These First")
                     for concern in analysis.topConcerns { write("• \(concern)", font: .systemFont(ofSize: 11), indent: 10) }
                     yPosition += 12
                 }
 
                 if !analysis.positiveAspects.isEmpty {
-                    header("In Your Favor")
+                    header("Lower-Risk Terms")
                     for aspect in analysis.positiveAspects { write("• \(aspect)", font: .systemFont(ofSize: 11), indent: 10) }
                     yPosition += 12
                 }
@@ -108,9 +111,12 @@ struct ExportService {
                 for clause in sortedClauses {
                     let flag = clause.isFlagged ? " (flagged)" : ""
                     write("[\(clause.riskLevel.rawValue.uppercased())] \(clause.title)\(flag)", font: .boldSystemFont(ofSize: 12))
-                    write(clause.plainEnglishExplanation, font: .systemFont(ofSize: 11), indent: 10)
-                    if !clause.riskReason.isEmpty {
-                        write("Why: \(clause.riskReason)", font: .italicSystemFont(ofSize: 10), color: .darkGray, indent: 10)
+                    if clause.originalText.isEmpty {
+                        write(clause.plainEnglishExplanation, font: .systemFont(ofSize: 11), indent: 10)
+                    } else {
+                        write("“\(clause.originalText)”", font: .systemFont(ofSize: 11), indent: 10)
+                        write("What to check: " + clause.checkNotes.joined(separator: " "),
+                              font: .italicSystemFont(ofSize: 10), color: .darkGray, indent: 10)
                     }
                     yPosition += 10
                 }
@@ -147,8 +153,8 @@ struct ExportService {
 
         if let analysis = document.analysis {
             report += """
-            SUMMARY
-            -------
+            ABOUT THIS REVIEW
+            -----------------
             \(analysis.plainEnglishSummary)
 
             RISK ASSESSMENT
@@ -181,9 +187,12 @@ struct ExportService {
         if !sortedClauses.isEmpty {
             report += "CLAUSES\n-------\n"
             for clause in sortedClauses {
+                let body = clause.originalText.isEmpty
+                    ? clause.plainEnglishExplanation
+                    : "“\(clause.originalText)”\n  What to check: \(clause.checkNotes.joined(separator: " "))"
                 report += """
                 [\(clause.riskLevel.rawValue.uppercased())] \(clause.title)
-                  \(clause.plainEnglishExplanation)
+                  \(body)
                   Category: \(clause.category.displayName)
 
                 """

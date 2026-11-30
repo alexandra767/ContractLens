@@ -18,10 +18,13 @@
 		203153B9F4D3C26A242C5509 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 09BBEA4D02D121E492BAB0E9 /* Assets.xcassets */; };
 		210373F3153E5874EF14D0A0 /* LegalDisclaimerBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7108B8245E187DBE29C86817 /* LegalDisclaimerBanner.swift */; };
 		24E2DC1C6F60F8C45D64416E /* AnalysisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CCC4437231454D3BFBE1D57 /* AnalysisView.swift */; };
+		2BA38328D9759C20DACDF484 /* FactCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EA9C1BC74ED623E71543CD2 /* FactCheckTests.swift */; };
 		33377AFF40D985EF26628C6E /* CameraScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E58A6F5677A3CA20AD3AA9B /* CameraScannerView.swift */; };
+		3A2FCAA2EAF6F276346A6755 /* ContractFactCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8516B1F7CBF42C0A826C15B7 /* ContractFactCheck.swift */; };
 		4B7F935C4CEA6A79A1A341CC /* OCRService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7743C537562C73C8CAE6D1C /* OCRService.swift */; };
 		554FA27DF653BB2BB207AC65 /* ContractEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E88AAB2AAD43BB9D65D1049E /* ContractEngineTests.swift */; };
 		5AC89FF98AFF119F14C2ED43 /* ContractLensApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66BBD0D9EF470AE896114A14 /* ContractLensApp.swift */; };
+		67D0BA543B2FE8FC3EE2C47E /* ReadableWidth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B2C655C5B4EC9648A66FFEC /* ReadableWidth.swift */; };
 		6A311A678310F00E47A9D787 /* PartiesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5289188951A7AEDB45C177 /* PartiesView.swift */; };
 		6DD01FD6A6B3AB015F9DFCD2 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6444596B6727A046E3FF67A /* OnboardingView.swift */; };
 		7BFB820A643224F5F4896CA9 /* AIAnalysisService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8FB8E8A819C2254A1AF3A22 /* AIAnalysisService.swift */; };
@@ -34,6 +37,7 @@
 		A7F092BF8717E3A1BD78C965 /* PDFService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DB28F459A517DBA9563A4B7 /* PDFService.swift */; };
 		A9B577134167D92722660AF3 /* ExportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B734203642DC55B07C645D0C /* ExportService.swift */; };
 		ACEA9B8EB7117043ED7C34BC /* FullTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBFBF37DDB27FBCBB8534AAA /* FullTextView.swift */; };
+		AD3B4F4FD8056F7F9AD50A1A /* HighlightedContractText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9135914C98BA5896F183EDF8 /* HighlightedContractText.swift */; };
 		AE065064B01BEF4D0DD5AC4C /* SummaryCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CCA22AAC7ECB200EFF7AC8D /* SummaryCardView.swift */; };
 		B2337285EAC7CDB5FF669BE7 /* ContractClause.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF3FC4B2D72E3C439E4C934B /* ContractClause.swift */; };
 		B668A1CAAC76A11DB73B838E /* LegalDisclaimer.md in Resources */ = {isa = PBXBuildFile; fileRef = 36986ED9DB4EA4531866827D /* LegalDisclaimer.md */; };
@@ -44,6 +48,7 @@
 		C262A123D604840FA350B191 /* ClauseListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9DA55A287587D77A3246EFC /* ClauseListView.swift */; };
 		C38A655AF215736C48EDB09A /* sample_offer_letter.txt in Resources */ = {isa = PBXBuildFile; fileRef = D079627B46ED719B4C26138F /* sample_offer_letter.txt */; };
 		C56B90E66855ADF914AD1CAF /* AnalysisSchemas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DDA06C05900E1C3D7506CE9 /* AnalysisSchemas.swift */; };
+		C7EDE2FE2C3C8BB5C626F40C /* ClauseGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E47C66BF41E28CC838A4CDB /* ClauseGuide.swift */; };
 		C9CE3AA892D3065B1179E213 /* AppLockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E131D0BE6A6A04990CF5F8AE /* AppLockView.swift */; };
 		D03DF903A6275D67B58AADA0 /* PrivacyPolicy.md in Resources */ = {isa = PBXBuildFile; fileRef = 78598CC194829DB975EDC85E /* PrivacyPolicy.md */; };
 		D381D42798343CC5094283E1 /* HelpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40D1F177EC9708B94E49F148 /* HelpView.swift */; };
@@ -53,6 +58,7 @@
 		E1A783A59E07A00FE5274A5B /* DocumentImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4D38B3402CFD11EAE12CD40 /* DocumentImportService.swift */; };
 		E3D7559DD9C349EAE3518AF2 /* Color+ContractLens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 647A8CF390C59F20EDBCE8FA /* Color+ContractLens.swift */; };
 		EA12E763CB5B0CD7D1855414 /* LegalDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 370C874F7443A2734AB88647 /* LegalDocument.swift */; };
+		EF5C37DED199E0835651B218 /* TestRunLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7472EB3B50787CFEE715FB07 /* TestRunLog.swift */; };
 		F0DC979BF89343D5FA0A4BA9 /* ClauseDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ED7E77B85289EAD1BF61B85 /* ClauseDetailView.swift */; };
 		F69F42F27E669273E772D040 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EAF5D216DE7B506CA08129E /* ContentView.swift */; };
 /* End PBXBuildFile section */
@@ -83,7 +89,9 @@
 		36986ED9DB4EA4531866827D /* LegalDisclaimer.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = LegalDisclaimer.md; sourceTree = "<group>"; };
 		370C874F7443A2734AB88647 /* LegalDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalDocument.swift; sourceTree = "<group>"; };
 		3B126AF576BA0110DD0D00EC /* DocumentListViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentListViewModel.swift; sourceTree = "<group>"; };
+		3B2C655C5B4EC9648A66FFEC /* ReadableWidth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadableWidth.swift; sourceTree = "<group>"; };
 		3DDA06C05900E1C3D7506CE9 /* AnalysisSchemas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisSchemas.swift; sourceTree = "<group>"; };
+		3E47C66BF41E28CC838A4CDB /* ClauseGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClauseGuide.swift; sourceTree = "<group>"; };
 		40D1F177EC9708B94E49F148 /* HelpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelpView.swift; sourceTree = "<group>"; };
 		4BFF640885586B7E655FF316 /* AnalysisProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisProgressView.swift; sourceTree = "<group>"; };
 		5CCC4437231454D3BFBE1D57 /* AnalysisView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisView.swift; sourceTree = "<group>"; };
@@ -94,15 +102,19 @@
 		6957EA1E5C107C3182E40615 /* RiskOverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RiskOverviewView.swift; sourceTree = "<group>"; };
 		69A3AF76395BCAE2F34C6065 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		6A2BFD0FAEEEB9E3DCBEAD52 /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constants.swift; sourceTree = "<group>"; };
+		6EA9C1BC74ED623E71543CD2 /* FactCheckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FactCheckTests.swift; sourceTree = "<group>"; };
 		7108B8245E187DBE29C86817 /* LegalDisclaimerBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalDisclaimerBanner.swift; sourceTree = "<group>"; };
+		7472EB3B50787CFEE715FB07 /* TestRunLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestRunLog.swift; sourceTree = "<group>"; };
 		781409A44F67C488F8833BA0 /* DocumentTypeIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentTypeIcon.swift; sourceTree = "<group>"; };
 		78598CC194829DB975EDC85E /* PrivacyPolicy.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = PrivacyPolicy.md; sourceTree = "<group>"; };
 		7A0A03239C27130AECA525A2 /* sample_lease.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = sample_lease.txt; sourceTree = "<group>"; };
 		7A5289188951A7AEDB45C177 /* PartiesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartiesView.swift; sourceTree = "<group>"; };
 		7E58A6F5677A3CA20AD3AA9B /* CameraScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraScannerView.swift; sourceTree = "<group>"; };
 		7F0260C2EF1F70E963D2AECE /* DemoAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoAnalysis.swift; sourceTree = "<group>"; };
+		8516B1F7CBF42C0A826C15B7 /* ContractFactCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContractFactCheck.swift; sourceTree = "<group>"; };
 		8DB28F459A517DBA9563A4B7 /* PDFService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFService.swift; sourceTree = "<group>"; };
 		8EFE24D42A00FB447158109A /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
+		9135914C98BA5896F183EDF8 /* HighlightedContractText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighlightedContractText.swift; sourceTree = "<group>"; };
 		9ED7E77B85289EAD1BF61B85 /* ClauseDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClauseDetailView.swift; sourceTree = "<group>"; };
 		A7B4D015F0B0F4C455633A9B /* KeyDatesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyDatesView.swift; sourceTree = "<group>"; };
 		B116B5370DB52406F5B5BDB0 /* ContractLens.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ContractLens.entitlements; sourceTree = "<group>"; };
@@ -127,6 +139,7 @@
 			isa = PBXGroup;
 			children = (
 				E88AAB2AAD43BB9D65D1049E /* ContractEngineTests.swift */,
+				6EA9C1BC74ED623E71543CD2 /* FactCheckTests.swift */,
 			);
 			name = Tests;
 			path = ContractLens/Tests;
@@ -155,7 +168,9 @@
 			children = (
 				C8FB8E8A819C2254A1AF3A22 /* AIAnalysisService.swift */,
 				64D5941A2E31D42D19194A71 /* AIAvailabilityService.swift */,
+				3E47C66BF41E28CC838A4CDB /* ClauseGuide.swift */,
 				21981E5DA406FDB05C8E69E9 /* ContractAnalysisEngine.swift */,
+				8516B1F7CBF42C0A826C15B7 /* ContractFactCheck.swift */,
 				D4D38B3402CFD11EAE12CD40 /* DocumentImportService.swift */,
 				B734203642DC55B07C645D0C /* ExportService.swift */,
 				B7743C537562C73C8CAE6D1C /* OCRService.swift */,
@@ -168,6 +183,7 @@
 			isa = PBXGroup;
 			children = (
 				7F0260C2EF1F70E963D2AECE /* DemoAnalysis.swift */,
+				7472EB3B50787CFEE715FB07 /* TestRunLog.swift */,
 			);
 			path = Debug;
 			sourceTree = "<group>";
@@ -239,6 +255,7 @@
 				9ED7E77B85289EAD1BF61B85 /* ClauseDetailView.swift */,
 				D9DA55A287587D77A3246EFC /* ClauseListView.swift */,
 				EBFBF37DDB27FBCBB8534AAA /* FullTextView.swift */,
+				9135914C98BA5896F183EDF8 /* HighlightedContractText.swift */,
 				A7B4D015F0B0F4C455633A9B /* KeyDatesView.swift */,
 				7A5289188951A7AEDB45C177 /* PartiesView.swift */,
 				6957EA1E5C107C3182E40615 /* RiskOverviewView.swift */,
@@ -262,6 +279,7 @@
 			children = (
 				781409A44F67C488F8833BA0 /* DocumentTypeIcon.swift */,
 				7108B8245E187DBE29C86817 /* LegalDisclaimerBanner.swift */,
+				3B2C655C5B4EC9648A66FFEC /* ReadableWidth.swift */,
 				02BD4F3ADE001D9338A19FE9 /* RiskBadge.swift */,
 				0B429C0537CDEDBE7E0FD819 /* RiskMeter.swift */,
 			);
@@ -438,6 +456,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				554FA27DF653BB2BB207AC65 /* ContractEngineTests.swift in Sources */,
+				2BA38328D9759C20DACDF484 /* FactCheckTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -455,12 +474,14 @@
 				C9CE3AA892D3065B1179E213 /* AppLockView.swift in Sources */,
 				33377AFF40D985EF26628C6E /* CameraScannerView.swift in Sources */,
 				F0DC979BF89343D5FA0A4BA9 /* ClauseDetailView.swift in Sources */,
+				C7EDE2FE2C3C8BB5C626F40C /* ClauseGuide.swift in Sources */,
 				C262A123D604840FA350B191 /* ClauseListView.swift in Sources */,
 				E3D7559DD9C349EAE3518AF2 /* Color+ContractLens.swift in Sources */,
 				15A04F560D1E3784B612AA64 /* Constants.swift in Sources */,
 				F69F42F27E669273E772D040 /* ContentView.swift in Sources */,
 				DDC45B7E597D9C3172A5CFC9 /* ContractAnalysisEngine.swift in Sources */,
 				B2337285EAC7CDB5FF669BE7 /* ContractClause.swift in Sources */,
+				3A2FCAA2EAF6F276346A6755 /* ContractFactCheck.swift in Sources */,
 				5AC89FF98AFF119F14C2ED43 /* ContractLensApp.swift in Sources */,
 				148ECE7EFDA26B2CFCF660A8 /* Date+Formatting.swift in Sources */,
 				1962410A83B41AD9F38BA728 /* DemoAnalysis.swift in Sources */,
@@ -473,6 +494,7 @@
 				A9B577134167D92722660AF3 /* ExportService.swift in Sources */,
 				ACEA9B8EB7117043ED7C34BC /* FullTextView.swift in Sources */,
 				D381D42798343CC5094283E1 /* HelpView.swift in Sources */,
+				AD3B4F4FD8056F7F9AD50A1A /* HighlightedContractText.swift in Sources */,
 				A0BE777DBBB72BF4F7526DBF /* KeyDatesView.swift in Sources */,
 				210373F3153E5874EF14D0A0 /* LegalDisclaimerBanner.swift in Sources */,
 				EA12E763CB5B0CD7D1855414 /* LegalDocument.swift in Sources */,
@@ -481,11 +503,13 @@
 				A7F092BF8717E3A1BD78C965 /* PDFService.swift in Sources */,
 				6A311A678310F00E47A9D787 /* PartiesView.swift in Sources */,
 				8DBB849AE73E5BC08DC8E7F8 /* PrivacyPolicyView.swift in Sources */,
+				67D0BA543B2FE8FC3EE2C47E /* ReadableWidth.swift in Sources */,
 				E0250E09D3A3DFFA2599BE2E /* RiskBadge.swift in Sources */,
 				85F06A5F5B73FEE10425E692 /* RiskMeter.swift in Sources */,
 				BF9DE428C6A6B8970004B6B2 /* RiskOverviewView.swift in Sources */,
 				BEC8740BC952134D8AA3514B /* SettingsView.swift in Sources */,
 				AE065064B01BEF4D0DD5AC4C /* SummaryCardView.swift in Sources */,
+				EF5C37DED199E0835651B218 /* TestRunLog.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

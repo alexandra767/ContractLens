@@ -79,31 +79,10 @@ struct RiskOverviewView: View {
                     .foregroundStyle(Color.clSlate)
             }
 
-            // Top Concerns
-            if !analysis.topConcerns.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Top Concerns", systemImage: "exclamationmark.triangle.fill")
-                        .font(.subheadline.bold())
-                        .foregroundStyle(.red)
-
-                    ForEach(analysis.topConcerns, id: \.self) { concern in
-                        HStack(alignment: .top, spacing: 8) {
-                            Circle()
-                                .fill(.red)
-                                .frame(width: 6, height: 6)
-                                .padding(.top, 6)
-                            Text(concern)
-                                .font(.subheadline)
-                                .foregroundStyle(Color.clSlate)
-                        }
-                    }
-                }
-            }
-
             // Positive Aspects
             if !analysis.positiveAspects.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Label("Positive Aspects", systemImage: "checkmark.shield.fill")
+                    Label("Lower-Risk Terms", systemImage: "checkmark.shield.fill")
                         .font(.subheadline.bold())
                         .foregroundStyle(.green)
 

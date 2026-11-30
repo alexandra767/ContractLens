@@ -21,6 +21,7 @@ struct AnalysisView: View {
     @State private var renameText = ""
     @State private var showingReanalyzeConfirm = false
     @State private var exportItem: ExportFile?
+    @State private var pendingRole: String?
 
     var body: some View {
         Group {
@@ -78,6 +79,19 @@ struct AnalysisView: View {
         } message: {
             Text(viewModel.errorMessage ?? "")
         }
+        .alert("Review for the \(pendingRole ?? "")?", isPresented: .init(
+            get: { pendingRole != nil },
+            set: { if !$0 { pendingRole = nil } }
+        )) {
+            Button("Re-Analyze") {
+                let role = pendingRole
+                pendingRole = nil
+                startAnalysis(signerRole: role)
+            }
+            Button("Cancel", role: .cancel) { pendingRole = nil }
+        } message: {
+            Text("Apple Intelligence reads the contract again from the \(pendingRole ?? "other side")'s point of view. The current results are replaced.")
+        }
         .alert("Re-Analyze This Document?", isPresented: $showingReanalyzeConfirm) {
             Button("Re-Analyze") { startAnalysis() }
             Button("Cancel", role: .cancel) {}
@@ -97,6 +111,9 @@ struct AnalysisView: View {
         }
         .task {
             aiAvailability.refresh()
+            #if DEBUG
+            print("[Seed] analysis view: available=\(aiAvailability.isAvailable) status=\(aiAvailability.title) autoStart=\(autoStart) hasAnalysis=\(document.analysis != nil)")
+            #endif
             guard aiAvailability.isAvailable else { return }
             viewModel.prewarm()
             if autoStart, !didAutoStart, document.analysis == nil {
@@ -106,10 +123,49 @@ struct AnalysisView: View {
         }
     }
 
-    private func startAnalysis() {
+    private func startAnalysis(signerRole: String? = nil) {
         aiAvailability.refresh()
         guard aiAvailability.isAvailable else { return }
-        viewModel.analyze(document: document, context: modelContext)
+        // Re-Analyze keeps the side the person chose.
+        let role = signerRole ?? document.analysis.map(\.signerRole).flatMap { $0.isEmpty ? nil : $0 }
+        viewModel.analyze(document: document, context: modelContext, signerRole: role)
+    }
+
+    /// Sides this contract names, for "Reviewed for".
+    private var roleChoices: [String] {
+        var roles = SignerRoleDetector.detect(in: document.rawText).candidates
+        if let current = document.analysis?.signerRole, !current.isEmpty, current != "you", !roles.contains(current) {
+            roles.insert(current, at: 0)
+        }
+        return roles
+    }
+
+    @ViewBuilder
+    private func reviewedForBar(_ analysis: DocumentAnalysis) -> some View {
+        let choices = roleChoices.filter { $0 != analysis.signerRole }
+        if !analysis.reviewedForText.isEmpty || !choices.isEmpty {
+            HStack(spacing: 6) {
+                Image(systemName: "person.fill.checkmark").foregroundStyle(.clSky)
+                Text(analysis.reviewedForText.isEmpty ? "Whose side are you on?" : "Reviewed for \(analysis.reviewedForText)")
+                    .font(.caption)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                if !choices.isEmpty {
+                    Menu {
+                        Section("Review it for") {
+                            ForEach(choices, id: \.self) { role in
+                                Button("The \(role)") { pendingRole = role }
+                            }
+                        }
+                    } label: {
+                        Text("Change").font(.caption.bold())
+                    }
+                    .disabled(!aiAvailability.isAvailable || viewModel.isAnalyzing)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+        }
     }
 
     private func exportPDF() {
@@ -142,7 +198,7 @@ struct AnalysisView: View {
                 Text("Ready to Analyze")
                     .font(.title2.bold())
 
-                Text("Apple Intelligence will read every page, flag risky clauses, list key dates, and explain everything in plain English. It takes a minute or two and stays on this device.")
+                Text("Apple Intelligence will read every page and flag the risky clauses. You'll see each one in the contract's own words, with amounts and deadlines highlighted and what to check. It takes a minute or two and stays on this device.")
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -188,12 +244,15 @@ struct AnalysisView: View {
                 Text("Text").tag(4)
             }
             .pickerStyle(.segmented)
+            .frame(maxWidth: 760)
             .padding()
+
+            reviewedForBar(analysis)
 
             if viewModel.skippedSections > 0 {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
-                    Text("Apple Intelligence couldn't read \(viewModel.skippedSections) part\(viewModel.skippedSections == 1 ? "" : "s") of this document, so the results may be incomplete. A clearer scan or the original PDF usually helps.")
+                    Text("Apple Intelligence couldn't read \(viewModel.skippedSections) part\(viewModel.skippedSections == 1 ? "" : "s") of this document, so those parts are shown in their own words, marked as not read. Re-Analyze from the ··· menu usually gets it.")
                         .font(.caption)
                     Spacer(minLength: 0)
                     Button {
@@ -211,18 +270,22 @@ struct AnalysisView: View {
 
             TabView(selection: $selectedTab) {
                 SummaryTabView(analysis: analysis)
+                    .readableWidth()
                     .tag(0)
 
                 ClauseListView(clauses: (document.clauses ?? []).sorted { $0.sortOrder < $1.sortOrder })
                     .tag(1)
 
                 PartiesView(parties: analysis.parties)
+                    .readableWidth()
                     .tag(2)
 
                 KeyDatesView(dates: analysis.keyDates)
+                    .readableWidth()
                     .tag(3)
 
                 FullTextView(text: document.rawText)
+                    .readableWidth()
                     .tag(4)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))

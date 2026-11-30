@@ -53,12 +53,18 @@ struct ContentView: View {
         // Simulator testing: SIMCTL_CHILD_CL_SEED_FILE=/path/contract.pdf opens a file at launch.
         .task {
             let env = ProcessInfo.processInfo.environment
-            if env["CL_DEMO_ANALYSIS"] != nil, let seed = env["CL_SEED_FILE"],
-               let document = try? await DocumentImportService().importFile(at: URL(fileURLWithPath: seed), context: modelContext) {
-                try? AIAnalysisService.save(DemoAnalysis.offerLetter(), to: document, in: modelContext)
+            // Relative paths are inside the app's Documents folder (how files reach a real iPhone).
+            let seedURL = env["CL_SEED_FILE"].flatMap { seed -> URL? in
+                guard !seed.isEmpty else { return nil }
+                return seed.hasPrefix("/") ? URL(fileURLWithPath: seed) : URL.documentsDirectory.appendingPathComponent(seed)
+            }
+            if env["CL_DEMO_ANALYSIS"] != nil, let seedURL,
+               let document = try? await DocumentImportService().importFile(at: seedURL, context: modelContext) {
+                try? AIAnalysisService.save(DemoAnalysis.sample(), to: document, in: modelContext)
                 path = [.document(document, autoStart: false)]
-            } else if let seed = env["CL_SEED_FILE"], seed.isEmpty == false {
-                await importShared(URL(fileURLWithPath: seed))
+            } else if let seedURL {
+                print("[Seed] \(seedURL.lastPathComponent) exists=\(FileManager.default.fileExists(atPath: seedURL.path))")
+                await importShared(seedURL)
             } else if ProcessInfo.processInfo.environment["CL_OPEN_FIRST"] != nil, let first = documents.first {
                 path = [.document(first, autoStart: false)]
             }
@@ -88,6 +94,9 @@ struct ContentView: View {
             showingSettings = false
             open(document)
         } catch {
+            #if DEBUG
+            print("[Seed] import failed: \(error)")
+            #endif
             sharedImportError = error.localizedDescription
         }
     }

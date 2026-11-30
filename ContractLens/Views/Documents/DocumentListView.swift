@@ -102,7 +102,7 @@ struct DocumentListView: View {
         ContentUnavailableView {
             Label("No Documents", systemImage: "doc.text.magnifyingglass")
         } description: {
-            Text("Scan or import a lease, job offer, NDA, or any contract. ContractLens explains it in plain English and flags the risky parts.")
+            Text("Scan or import a lease, job offer, NDA, or any contract. ContractLens flags the risky parts and shows them in the contract's own words.")
         } actions: {
             Button {
                 showingImportSheet = true

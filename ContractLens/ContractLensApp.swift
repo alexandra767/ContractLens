@@ -140,6 +140,7 @@ enum StoreSetup {
                     topConcernsJSON: analysis.topConcernsJSON,
                     positiveAspectsJSON: analysis.positiveAspectsJSON,
                     questionsJSON: analysis.questionsJSON,
+                    signerRole: analysis.signerRole,
                     dateAnalyzed: analysis.dateAnalyzed,
                     document: copy
                 )

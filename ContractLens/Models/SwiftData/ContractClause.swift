@@ -89,3 +89,10 @@ final class ContractClause {
         self.document = document
     }
 }
+
+extension ContractClause {
+    /// The app's own "What to Check" notes for this clause (never model-written).
+    var checkNotes: [String] {
+        ClauseGuide.notes(category: category.rawValue, text: title + " " + originalText)
+    }
+}

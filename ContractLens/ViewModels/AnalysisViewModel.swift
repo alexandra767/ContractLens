@@ -36,7 +36,8 @@ final class AnalysisViewModel {
     // MARK: - Analysis
 
     /// Starts (or restarts) the on-device analysis. Replaces any earlier analysis of the document.
-    func analyze(document: LegalDocument, context: ModelContext) {
+    /// `signerRole` re-reads the contract for the other side ("Client" instead of "Designer").
+    func analyze(document: LegalDocument, context: ModelContext, signerRole: String? = nil) {
         guard state != .analyzing else { return }
 
         state = .analyzing
@@ -44,10 +45,16 @@ final class AnalysisViewModel {
         analysisService.reset()
         keepAwake(true)
 
+        #if DEBUG
+        TestRunLog.begin()
+        #endif
         analysisTask = Task {
             defer { keepAwake(false) }
             do {
-                let result = try await analysisService.analyzeDocument(document, modelContext: context)
+                let result = try await analysisService.analyzeDocument(document, signerRole: signerRole, modelContext: context)
+                #if DEBUG
+                TestRunLog.finish(document: document, result: result, error: nil)
+                #endif
                 guard state == .analyzing else { return }
                 skippedSections = result.sectionsSkipped
                 state = .completed
@@ -56,6 +63,9 @@ final class AnalysisViewModel {
             } catch is CancellationError {
                 state = .idle
             } catch {
+                #if DEBUG
+                TestRunLog.finish(document: document, result: nil, error: error)
+                #endif
                 guard state == .analyzing else { return }
                 state = .error((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
             }

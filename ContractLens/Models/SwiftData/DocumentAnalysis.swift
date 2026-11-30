@@ -57,11 +57,23 @@ final class DocumentAnalysis {
     var positiveAspectsJSON: String = "[]"
     /// Added in 1.0.1. Needs the CloudKit Production schema deployed before release.
     var questionsJSON: String = "[]"
+    /// Added in 1.0.1: the side the review was written for ("Tenant", "you", or ""). Also needs
+    /// the CloudKit Production schema deployed before release.
+    var signerRole: String = ""
     var dateAnalyzed: Date = Date()
 
     var document: LegalDocument?
 
     // MARK: - Computed Properties
+
+    /// "the Tenant", "you", or "" for the "Reviewed for" line.
+    var reviewedForText: String {
+        switch signerRole {
+        case "": return ""
+        case "you": return "you (the person this contract calls \"you\")"
+        default: return "the \(signerRole)"
+        }
+    }
 
     var parties: [PartyInfo] {
         guard let data = partiesJSON.data(using: .utf8) else { return [] }
@@ -105,6 +117,7 @@ final class DocumentAnalysis {
         topConcernsJSON: String = "[]",
         positiveAspectsJSON: String = "[]",
         questionsJSON: String = "[]",
+        signerRole: String = "",
         dateAnalyzed: Date = Date(),
         document: LegalDocument? = nil
     ) {
@@ -119,6 +132,7 @@ final class DocumentAnalysis {
         self.topConcernsJSON = topConcernsJSON
         self.positiveAspectsJSON = positiveAspectsJSON
         self.questionsJSON = questionsJSON
+        self.signerRole = signerRole
         self.dateAnalyzed = dateAnalyzed
         self.document = document
     }

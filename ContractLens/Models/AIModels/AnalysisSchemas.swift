@@ -38,13 +38,13 @@ enum AIDocumentType: Equatable {
     case other
 }
 
-// MARK: - Pass 1: one section of the contract
+// MARK: - One section of the contract
+// The model finds and rates clauses; it no longer explains them. On an iPhone, about 1 in 3 of
+// its plain-English sentences got who, may/must, or a number wrong, while its quotes were real
+// contract words every time. The app shows those words, highlighted, with its own notes.
 
 @Generable
 struct SectionAnalysisOutput {
-    @Guide(description: "One or two sentences on what this section of the contract covers")
-    var sectionSummary: String
-
     @Guide(description: "The clauses in this section that most affect the signer's money, rights, or obligations. Go through the section in order from its first line. Skip boilerplate.", .maximumCount(5))
     var clauses: [SectionClause]
 
@@ -60,19 +60,13 @@ struct SectionClause {
     @Guide(description: "Short title, 2 to 6 words")
     var title: String
 
-    @Guide(description: "A short exact quote from the contract, at most 30 words")
+    @Guide(description: "The sentence that states this term, copied word for word from the text above")
     var quote: String
 
-    @Guide(description: "What this clause means for the signer, in one or two plain-English sentences")
-    var explanation: String
-
-    @Guide(description: "How risky this clause is for the person signing")
-    var risk: AIRisk
-
-    @Guide(description: "One sentence on why it has this risk level")
-    var riskReason: String
-
     var category: AIClauseCategory
+
+    @Guide(description: "Risk to the reader: high only if it favors the other side and can cost the reader a lot; low for standard, protective, or mutual terms")
+    var risk: AIRisk
 }
 
 @Generable
@@ -80,11 +74,8 @@ struct SectionParty {
     @Guide(description: "Name of the person or organization as written")
     var name: String
 
-    @Guide(description: "Role, for example Landlord, Tenant, Employer, Employee, Client, Contractor")
+    @Guide(description: "Role, using the word this contract uses for this party")
     var role: String
-
-    @Guide(description: "This party's main obligations in this section, in one sentence")
-    var obligations: String
 }
 
 @Generable
@@ -97,32 +88,4 @@ struct SectionDate {
 
     @Guide(description: "True only if the signer must do something by this date or within this period, such as pay, give notice, or move out")
     var isDeadline: Bool
-}
-
-// MARK: - Pass 2: the whole contract
-
-@Generable
-struct OverallAssessmentOutput {
-    @Guide(description: "A short descriptive title for this document, 2 to 6 words, for example Apartment Lease - 12 Months")
-    var title: String
-
-    var documentType: AIDocumentType
-
-    @Guide(description: "A plain-English summary in 3 to 5 sentences for someone with no legal training")
-    var summary: String
-
-    @Guide(description: "Overall risk to the signer from 0 (no risk) to 100 (extreme risk)", .range(0...100))
-    var riskScore: Int
-
-    @Guide(description: "Two or three sentences explaining the overall risk")
-    var riskExplanation: String
-
-    @Guide(description: "The biggest concerns or red flags for the signer, one sentence each", .maximumCount(3))
-    var topConcerns: [String]
-
-    @Guide(description: "Protections or fair terms that favor the signer, one sentence each", .maximumCount(3))
-    var positiveAspects: [String]
-
-    @Guide(description: "Practical questions the signer could ask the other party before signing, one sentence each", .maximumCount(5))
-    var questionsToAsk: [String]
 }

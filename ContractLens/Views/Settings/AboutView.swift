@@ -47,8 +47,8 @@ struct AboutView: View {
                         ContractLens uses Apple's on-device AI to analyze legal documents \
                         entirely on your iPhone or iPad. Your documents never leave your device \
                         -- no servers, no cloud processing, no data collection. \
-                        Get plain-English summaries, risk assessments, and clause-by-clause \
-                        breakdowns in seconds, all while keeping your sensitive information completely private.
+                        See the risky clauses in the contract's own words, with amounts and deadlines \
+                        highlighted and what to check, all while keeping your sensitive information completely private.
                         """)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

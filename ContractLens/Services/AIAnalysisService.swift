@@ -18,8 +18,8 @@ final class AIAnalysisService {
 
     /// Analyzes the document and replaces any previous analysis.
     @discardableResult
-    func analyzeDocument(_ document: LegalDocument, modelContext: ModelContext) async throws -> ContractAnalysisResult {
-        let result = try await engine.analyze(text: document.rawText) { [weak self] update in
+    func analyzeDocument(_ document: LegalDocument, signerRole: String? = nil, modelContext: ModelContext) async throws -> ContractAnalysisResult {
+        let result = try await engine.analyze(text: document.rawText, signerRole: signerRole) { [weak self] update in
             self?.progress = update
         }
         if Task.isCancelled { throw ContractAnalysisError.cancelled }
@@ -65,6 +65,7 @@ final class AIAnalysisService {
             topConcernsJSON: encode(result.topConcerns),
             positiveAspectsJSON: encode(result.positiveAspects),
             questionsJSON: encode(result.questionsToAsk),
+            signerRole: result.signerRole,
             document: document
         )
         context.insert(analysis)
@@ -75,7 +76,9 @@ final class AIAnalysisService {
             let contractClause = ContractClause(
                 title: clause.title,
                 originalText: clause.quote,
-                plainEnglishExplanation: clause.explanation,
+                // The app shows the contract's words plus its own "What to Check" notes; the notes are
+                // also saved here so an older version of the app on another device still shows text.
+                plainEnglishExplanation: ClauseGuide.notes(category: String(describing: clause.category), text: clause.title + " " + clause.quote).joined(separator: " "),
                 riskLevel: RiskLevel(clause.risk),
                 riskReason: clause.riskReason,
                 category: ClauseCategory(clause.category),
